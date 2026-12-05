@@ -142,8 +142,7 @@ func _build_shell() -> void:
 
 	video_panel = PanelContainer.new()
 	video_panel.visible = false
-	video_panel.set_anchors_and_offsets_preset(PRESET_CENTER)
-	video_panel.custom_minimum_size = Vector2(720, 420)
+	_center_fixed(video_panel, 720, 420)
 	add_child(video_panel)
 	var vv := VBoxContainer.new()
 	video_panel.add_child(vv)
@@ -325,10 +324,11 @@ func _replay_story() -> void:
 		"本课去哪玩：日常／值日室／微波炉图",
 		"先搞清：机器为啥不知道好不好",
 	]
+	var mask := _make_dim_mask()
+	stage.add_child(mask)
 	var p := PanelContainer.new()
 	p.name = "Replay"
-	p.set_anchors_and_offsets_preset(PRESET_CENTER)
-	p.custom_minimum_size = Vector2(560, 300)
+	_center_fixed(p, 560, 300)
 	stage.add_child(p)
 	var v := VBoxContainer.new()
 	p.add_child(v)
@@ -340,7 +340,10 @@ func _replay_story() -> void:
 	top.add_child(title)
 	var close := Button.new()
 	close.text = "× 关闭"
-	close.pressed.connect(func(): p.queue_free())
+	close.pressed.connect(func():
+		mask.queue_free()
+		p.queue_free()
+	)
 	top.add_child(close)
 	var tip := Label.new()
 	tip.text = "可随时关，不必看完。"
@@ -356,6 +359,7 @@ func _replay_story() -> void:
 	next.pressed.connect(func():
 		state["i"] = int(state["i"]) + 1
 		if int(state["i"]) >= beats.size():
+			mask.queue_free()
 			p.queue_free()
 			return
 		body.text = str(beats[int(state["i"])])
@@ -363,6 +367,29 @@ func _replay_story() -> void:
 	v.add_child(next)
 	_set_focus(close)
 
+
+
+
+func _center_fixed(ctrl: Control, w: float, h: float) -> void:
+	# PRESET_CENTER with size=0 puts top-left at parent center; pin anchors after known size.
+	ctrl.anchor_left = 0.5
+	ctrl.anchor_top = 0.5
+	ctrl.anchor_right = 0.5
+	ctrl.anchor_bottom = 0.5
+	ctrl.offset_left = -w * 0.5
+	ctrl.offset_top = -h * 0.5
+	ctrl.offset_right = w * 0.5
+	ctrl.offset_bottom = h * 0.5
+	ctrl.custom_minimum_size = Vector2(w, h)
+
+
+func _make_dim_mask() -> ColorRect:
+	var mask := ColorRect.new()
+	mask.name = "DimMask"
+	mask.color = Color(0.05, 0.08, 0.07, 0.55)
+	mask.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mask.mouse_filter = Control.MOUSE_FILTER_STOP
+	return mask
 
 
 func _roster_needs_fetch(class_id: String) -> bool:
@@ -548,11 +575,15 @@ func _show_intro() -> void:
 func _show_map() -> void:
 	screen = "map"
 	_clear_stage()
+	# 全幅可滚动，保证 1280×720 内 S1–S3／考核／奖励都看得见、点得到
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	stage.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(PRESET_CENTER)
-	box.custom_minimum_size = Vector2(720, 520)
-	box.add_theme_constant_override("separation", 10)
-	stage.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.custom_minimum_size = Vector2(680, 0)
+	box.add_theme_constant_override("separation", 8)
+	scroll.add_child(box)
 	var h := Label.new()
 	h.text = "%s｜刚好能用升级行动" % GameState.display_name
 	box.add_child(h)
@@ -562,7 +593,7 @@ func _show_map() -> void:
 		tr.texture = mb
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.custom_minimum_size = Vector2(640, 180)
+		tr.custom_minimum_size = Vector2(640, 120)
 		box.add_child(tr)
 	var tip := Label.new()
 	tip.text = _map_branch_tip()
@@ -703,15 +734,22 @@ func _show_learn(station: String, on_done: Callable) -> void:
 			already = s2_learn_done
 		"station3":
 			already = s3_learn_done
+	# 盖在 stage 上的居中叠加层（半透明遮罩）；勿跟在滚动内容后错位
+	var mask := _make_dim_mask()
+	stage.add_child(mask)
+	# 1280×720 扣除 HUD≈52 后约 668 高；面板固定高度，顶／底栏常显
+	var panel_w := 720.0
+	var panel_h := 560.0
 	var p := PanelContainer.new()
 	p.name = "LearnCard"
-	p.set_anchors_and_offsets_preset(PRESET_CENTER)
-	p.custom_minimum_size = Vector2(820, 560)
+	_center_fixed(p, panel_w, panel_h)
 	stage.add_child(p)
-	var v := VBoxContainer.new()
-	p.add_child(v)
+	var root_v := VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 6)
+	p.add_child(root_v)
+	# 顶栏固定：标题 + × 关闭（首次 disabled，回看可关）
 	var top := HBoxContainer.new()
-	v.add_child(top)
+	root_v.add_child(top)
 	var title := Label.new()
 	title.text = str(cfg.get("title", "先看一看"))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -719,13 +757,22 @@ func _show_learn(station: String, on_done: Callable) -> void:
 	var close := Button.new()
 	close.text = "× 关闭"
 	close.custom_minimum_size = Vector2(96, 40)
-	# 首次：须点「开始探究」；回看：首帧起可关
+	# 首次：须点「开始探究」；回看：首帧起可关（Esc／× 不可跳过未看过的先学）
 	close.disabled = not already
 	top.add_child(close)
 	var tip := Label.new()
 	tip.text = "回看可随时关。" if already else "先看懂再动手。"
 	tip.modulate = Color(0.35, 0.45, 0.4)
-	v.add_child(tip)
+	root_v.add_child(tip)
+	# 中部可滚：教材图 + 文案；图高收敛
+	var mid := ScrollContainer.new()
+	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	mid.custom_minimum_size = Vector2(0, 320)
+	root_v.add_child(mid)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 6)
+	mid.add_child(body)
 	var asset := str(cfg.get("asset", ""))
 	if asset != "":
 		var tex := _tex("res://assets/" + asset)
@@ -734,20 +781,27 @@ func _show_learn(station: String, on_done: Callable) -> void:
 			tr.texture = tex
 			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.custom_minimum_size = Vector2(760, 240)
-			v.add_child(tr)
+			tr.custom_minimum_size = Vector2(640, 160)
+			body.add_child(tr)
 	for line in cfg.get("lines", []):
 		var l := Label.new()
 		l.text = str(line)
-		v.add_child(l)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(640, 0)
+		body.add_child(l)
+	# 底栏固定：「开始探究」
 	var start := Button.new()
 	start.text = "开始探究"
-	v.add_child(start)
-	close.pressed.connect(func():
+	start.custom_minimum_size = Vector2(0, 44)
+	root_v.add_child(start)
+	var dismiss := func():
+		mask.queue_free()
 		p.queue_free()
+	close.pressed.connect(func():
+		dismiss.call()
 	)
 	start.pressed.connect(func():
-		p.queue_free()
+		dismiss.call()
 		on_done.call()
 	)
 	_set_focus(start if not already else close)
@@ -1741,13 +1795,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("undo_step"):
 		_undo()
 	if event.is_action_pressed("ui_cancel"):
-		# close overlays / 回看剧情与先学卡
+		# close overlays / 回看剧情与先学卡（首次先学仍不可 Esc 跳过）
 		if video_panel.visible:
 			video_player.stop()
 			video_panel.visible = false
+		var kill_mask := false
 		for n in stage.get_children():
 			if str(n.name) == "Replay":
 				n.queue_free()
+				kill_mask = true
 			elif str(n.name) == "LearnCard":
 				var can := false
 				if screen == "station1":
@@ -1757,4 +1813,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif screen == "station3":
 					can = s3_learn_done
 				if can:
+					n.queue_free()
+					kill_mask = true
+		if kill_mask:
+			for n in stage.get_children():
+				if str(n.name) == "DimMask":
 					n.queue_free()
