@@ -12,7 +12,7 @@
 | I-01.png | e17451f3fc051d0874a0e3872a1240ebb6138d428fde03ea201f22cfd631a916 |
 | I-02.png | 55daa5e51f2dee69b99e7c182f8dd0282f094a9badaa04e881af4f3532deeac7 |
 
-CHAR-player 为四向精灵表，运行时按帧裁切，禁止整表当场景帧。S3-01 不能当 K 的回边底，也不能与 L 共用。
+CHAR-player 为四向精灵表，运行时按帧裁切，禁止整表当场景帧。S3-01 不能当 K 的回边底，也不能与 L 共用。**不得覆盖 locked 源文件。**
 
 ## 成片 `godot/assets/videos/`
 
@@ -26,6 +26,16 @@ CHAR-player 为四向精灵表，运行时按帧裁切，禁止整表当场景�
 
 点播才播、可暂停；播完≠过关。
 
-## 占位
+## 占位 `godot/assets/placeholders/`（2026-12-05 非正式；总管已看过画面）
 
-`godot/assets/placeholders/`：S2-01、S3-02、CHAR-drink、BG-S1。未新造第二位可辨识「陈老师」。
+**非正式占位，不得写入 locked，不得覆盖 locked/S3-01，不得写成正式锁定图。**
+
+| 文件 | 尺寸 | sha256 | 说明 |
+| --- | --- | --- | --- |
+| S2-01.png | 1672×941 | `8ee9acd299e1ac4a0d9250cdd13dbc7eb7caf83798a13ce2968d263a24650826` | 值日室：左洗衣机、右热餐微波炉 |
+| S3-02.png | 1672×941 | `27b1b200ebee2ada8537674361f1f03a3921cdaae396a74b19bf767a8639a3fd` | 含反馈参照框图占位（非 S3-01） |
+| CHAR-drink.png | 1254×1254 | `57ff66fbbf55661a83db597cf9348e4b8cb253f06fa4676038606090eade3c23` | 陈老师**五向角色表**；禁止整表当立绘 |
+| CHAR-drink-front.png | 210×624 | `29f65d38896b60d75c4b1c5aa1b0bc887ee7f4c8f90c21dfe25d11b187d3d287` | 自五向表裁下排最左「自然正面垂臂」；界面只用此图 |
+| BG-S1.png | （旧简单占位） | — | 仍可作导入背景 |
+
+源目录：`/workspace/g6l11/visual-drafts/placeholders-2026-12-05/`（只读复制）。

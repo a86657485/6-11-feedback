@@ -593,7 +593,21 @@ func _three_q(station: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	var who := "陈老师" if station == "station1" else "小安"
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	box.add_child(row)
+	# 陈老师：只用五向表裁出的正面立绘，禁止整表硬贴
+	if station == "station1":
+		var face := _tex("res://assets/placeholders/CHAR-drink-front.png")
+		if face:
+			var tr := TextureRect.new()
+			tr.texture = face
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.custom_minimum_size = Vector2(96, 220)
+			row.add_child(tr)
 	var bubble := PanelContainer.new()
+	bubble.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var inner := VBoxContainer.new()
 	bubble.add_child(inner)
 	var name_l := Label.new()
@@ -605,7 +619,7 @@ func _three_q(station: String) -> VBoxContainer:
 		l.text = str(tq.get(k, ""))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		inner.add_child(l)
-	box.add_child(bubble)
+	row.add_child(bubble)
 	var check := Label.new()
 	check.text = "做完要能验证：" + str(tq.get("check", "")).replace("做完能验证：", "").replace("做完能看出：", "").replace("做完能判断：", "")
 	check.modulate = Color(0.25, 0.35, 0.3)
