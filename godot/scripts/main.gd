@@ -837,6 +837,14 @@ func _show_s1() -> void:
 		_set_focus(learn)
 		_nav_back(box)
 		return
+	var review1 := Button.new()
+	review1.text = "回看先学卡"
+	review1.pressed.connect(func():
+		_show_learn("station1", func():
+			pass
+		)
+	)
+	box.add_child(review1)
 	var cfg = GameState.config.get("stations", {}).get("s1", {})
 	var table: Array = cfg.get("table", [])
 	var opts: Array = cfg.get("feedbackOptions", [])
@@ -957,6 +965,14 @@ func _show_s2() -> void:
 		_set_focus(learn)
 		_nav_back(box)
 		return
+	var review2 := Button.new()
+	review2.text = "回看先学卡"
+	review2.pressed.connect(func():
+		_show_learn("station2", func():
+			pass
+		)
+	)
+	box.add_child(review2)
 	var opts: Dictionary = GameState.config.get("stations", {}).get("s2", {}).get("options", {})
 	_add_choice_row(box, "Q1 爸爸怎样知道衣服没洗干净？", opts.get("q1", []), "s2_q1")
 	_add_choice_row(box, "Q2 小智怎样知道食物没热透？", opts.get("q2", []), "s2_q2")
@@ -1087,6 +1103,14 @@ func _show_s3() -> void:
 		_set_focus(learn)
 		_nav_back(box)
 		return
+	var review3 := Button.new()
+	review3.text = "回看先学卡"
+	review3.pressed.connect(func():
+		_show_learn("station3", func():
+			pass
+		)
+	)
+	box.add_child(review3)
 
 	# —— 可视作图画布：输入→计算→输出＋检测＋回边 ——
 	box.add_child(_s3_diagram_panel())
@@ -1202,6 +1226,13 @@ func _show_s3() -> void:
 		for o in cfg.get("twoProcessOptions", []):
 			var cb := CheckBox.new()
 			cb.text = str(o.get("text"))
+			# 深色标签：浅底上清晰可读（不改选项字面）
+			var ink := Color(0.10, 0.12, 0.14)
+			cb.add_theme_color_override("font_color", ink)
+			cb.add_theme_color_override("font_pressed_color", ink)
+			cb.add_theme_color_override("font_hover_color", ink)
+			cb.add_theme_color_override("font_hover_pressed_color", ink)
+			cb.add_theme_color_override("font_focus_color", ink)
 			cb.button_pressed = str(o.get("id")) in s3_two
 			cb.toggled.connect(func(on, oid=str(o.get("id"))):
 				if on and oid not in s3_two:
@@ -1235,6 +1266,7 @@ func _show_s3() -> void:
 		var run := Button.new()
 		run.text = "运行这一组（点播 L）"
 		run.pressed.connect(func():
+			# 只点播，绝不 report_station；看完≠过关
 			s3_sim_played = true
 			_play_video_key("L")
 		)
@@ -1414,6 +1446,9 @@ func _submit_s3_draft() -> void:
 
 
 func _submit_s3_final() -> void:
+	if not s3_sim_played:
+		_toast("请先点「运行这一组（点播 L）。看完不等于过关」")
+		return
 	var payload := {
 		"learnDone": s3_learn_done,
 		"diagramKind": "microwave",
@@ -1744,10 +1779,16 @@ func _tex(path: String) -> Texture2D:
 
 
 func _play_video_key(key: String) -> void:
+	if GameState.config.is_empty():
+		_toast("配置未就绪，暂不能打开视频（不会提交）")
+		return
 	var videos: Dictionary = GameState.config.get("videos", {})
+	if videos.is_empty():
+		_toast("视频表为空，暂不能打开（不会提交）")
+		return
 	var rel := str(videos.get(key, ""))
 	if rel == "":
-		_toast("视频尚未配置")
+		_toast("视频键 %s 路径为空（不会提交）" % key)
 		return
 	# Win7／Web：mp4 走同源 HTML5 点播（可暂停），不打进 pck 以控包体
 	var url := "/assets/" + rel
