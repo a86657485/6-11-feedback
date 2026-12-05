@@ -1,6 +1,6 @@
 This font is a subset of Noto Sans CJK SC Regular (SIL Open Font License 1.1).
 Source: /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc face index 2.
 Rebuild: python3 scripts/build_cjk_subset.py
-Coverage: app student-facing strings + ~3500 frequent hanzi (rime essay) as classroom-name fallback.
+Coverage: app student-facing strings + ~3500 frequent hanzi (rime essay) + local formal roster name glyphs when private/roster.json is present at build time.
 Rare glyphs may still be missing. Do not ship the full 19MB TTC.
 Noto fonts © Google Inc. SIL OFL 1.1 — https://scripts.sil.org/OFL

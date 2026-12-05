@@ -6,7 +6,7 @@ Usage (from app root):
 
 Source: /usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc face index 2
         (Noto Sans CJK SC Regular). Output: godot/assets/ui/fonts/NotoSansCJKsc-UI.otf
-Does NOT scan private/roster.json (formal names).
+May merge name-field glyphs from local private/roster.json at build time; never commits that file.
 """
 from __future__ import annotations
 
@@ -23,6 +23,27 @@ OUT = ROOT / "godot/assets/ui/fonts/NotoSansCJKsc-UI.otf"
 LIC = ROOT / "godot/assets/ui/fonts/OFL-NotoSansCJK.txt"
 ESSAY_CACHE = ROOT / "scripts/charset/rime_essay_top.txt"
 LEVEL_TARGET = 3500
+
+
+def collect_roster_name_chars() -> set[str]:
+    """If private/roster.json exists locally, merge name-field CJK codepoints.
+
+    Does not copy, log, or write names/codepoints into the repo or stdout.
+    """
+    roster = ROOT / "private" / "roster.json"
+    out: set[str] = set()
+    if not roster.exists():
+        return out
+    import json
+    data = json.loads(roster.read_text(encoding="utf-8"))
+    students = data if isinstance(data, list) else (data.get("students") or data.get("roster") or [])
+    for s in students:
+        if not isinstance(s, dict):
+            continue
+        for ch in str(s.get("name") or ""):
+            if ord(ch) >= 0x80:
+                out.add(ch)
+    return out
 
 
 def collect_app_chars() -> set[str]:
@@ -95,8 +116,17 @@ def main() -> int:
     chars.update(top)
     # Ensure heavenly stems / test names
     chars.update("甲乙丙丁戊己庚辛壬癸员体验测试生")
+    # Local formal roster name glyphs (if present); never print names/codepoints
+    roster_chars = collect_roster_name_chars()
+    chars.update(roster_chars)
     unicodes = sorted({ord(c) for c in chars if ord(c) > 0})
-    print("codepoints", len(unicodes), "app+top")
+    print(
+        "codepoints",
+        len(unicodes),
+        "app+top+roster_names",
+        "roster_name_codepoints",
+        len(roster_chars),
+    )
 
     from fontTools.ttLib import TTCollection
 
@@ -131,7 +161,7 @@ def main() -> int:
         "This font is a subset of Noto Sans CJK SC Regular (SIL Open Font License 1.1).\n"
         f"Source: {TTC} face index {FACE_INDEX}.\n"
         "Rebuild: python3 scripts/build_cjk_subset.py\n"
-        "Coverage: app student-facing strings + ~3500 frequent hanzi (rime essay) as classroom-name fallback.\n"
+        "Coverage: app student-facing strings + ~3500 frequent hanzi (rime essay) + local formal roster name glyphs when private/roster.json is present at build time.\n"
         "Rare glyphs may still be missing. Do not ship the full 19MB TTC.\n"
         "Noto fonts © Google Inc. SIL OFL 1.1 — https://scripts.sil.org/OFL\n",
         encoding="utf-8",
