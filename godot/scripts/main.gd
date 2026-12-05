@@ -55,6 +55,7 @@ var s3_submitted_once: bool = false
 var s3_sim_played: bool = false
 var s3_edge_played: bool = false
 var s3_setpoint: int = 60
+var s3_step: int = 0  # 0输入 1输出 2检测 3回边 4计算 5交初稿
 
 # Exam
 var exam_questions: Array = []
@@ -262,7 +263,7 @@ func _show_login() -> void:
 	h.text = "选班级，再选姓名登录"
 	box.add_child(h)
 	var warn := Label.new()
-	warn.text = "本包尚未可上课。学生端没有教师大屏入口。"
+	warn.text = "尚未可上课。这里没有教师大屏入口。"
 	warn.modulate = Color(0.55, 0.35, 0.1)
 	box.add_child(warn)
 	var class_row := HBoxContainer.new()
@@ -398,7 +399,7 @@ func _show_map() -> void:
 	h.text = "%s｜校园直饮水与热餐点「刚好能用」" % GameState.display_name
 	box.add_child(h)
 	var tip := Label.new()
-	tip.text = "先完成上一站并核验，才能进下一站。"
+	tip.text = "上一站核验后，才能进下一站。"
 	box.add_child(tip)
 	_add_station_btn(box, "station1", "S1 直饮台／休息座（日常事件反馈）", true)
 	var s1ok := GameState.station_verified("station1")
@@ -414,8 +415,11 @@ func _show_map() -> void:
 	)
 	box.add_child(exam_btn)
 	var redeem := Button.new()
-	redeem.text = "奖励兑换（未对齐，会拒绝）"
-	redeem.pressed.connect(func(): ClassroomBridge.redeem("shell-pending"))
+	redeem.text = "奖励待对齐（非已批准）"
+	redeem.pressed.connect(func():
+		ClassroomBridge.redeem("shell-pending")
+		_toast("须内嵌检测—比较—回边，未对齐不能兑")
+	)
 	box.add_child(redeem)
 
 
@@ -448,14 +452,30 @@ func _open_station(id: String) -> void:
 
 
 func _three_q(station: String) -> VBoxContainer:
+	# 进站三问：每次 1～2 句短对白，单句≤25字（由配置保证）
 	var cfg: Dictionary = GameState.config.get("stations", {})
 	var tq: Dictionary = cfg.get("threeQuestions", {}).get(station, {})
 	var box := VBoxContainer.new()
-	for k in ["what", "who", "check"]:
+	box.add_theme_constant_override("separation", 6)
+	var who := "陈老师" if station == "station1" else "小安"
+	var bubble := PanelContainer.new()
+	var inner := VBoxContainer.new()
+	bubble.add_child(inner)
+	var name_l := Label.new()
+	name_l.text = who + "："
+	name_l.modulate = Color(0.15, 0.45, 0.42)
+	inner.add_child(name_l)
+	for k in ["what", "who"]:
 		var l := Label.new()
 		l.text = str(tq.get(k, ""))
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(l)
+		inner.add_child(l)
+	box.add_child(bubble)
+	var check := Label.new()
+	check.text = "做完要能验证：" + str(tq.get("check", "")).replace("做完能验证：", "").replace("做完能看出：", "").replace("做完能判断：", "")
+	check.modulate = Color(0.25, 0.35, 0.3)
+	check.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(check)
 	return box
 
 
@@ -467,12 +487,20 @@ func _show_learn(station: String, on_done: Callable) -> void:
 	stage.add_child(p)
 	var v := VBoxContainer.new()
 	p.add_child(v)
-	var close := Button.new()
-	close.text = "× 关闭先学卡"
-	v.add_child(close)
+	var top := HBoxContainer.new()
+	v.add_child(top)
 	var title := Label.new()
 	title.text = str(cfg.get("title", "先看一看"))
-	v.add_child(title)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	var close := Button.new()
+	close.text = "× 关闭"
+	close.custom_minimum_size = Vector2(96, 40)
+	top.add_child(close)
+	var tip := Label.new()
+	tip.text = "先看懂再动手。可随时关掉。"
+	tip.modulate = Color(0.35, 0.45, 0.4)
+	v.add_child(tip)
 	for line in cfg.get("lines", []):
 		var l := Label.new()
 		l.text = str(line)
@@ -689,44 +717,61 @@ func _add_choice_row(box: VBoxContainer, title: String, options: Array, field: S
 func _show_s3() -> void:
 	screen = "station3"
 	_clear_stage()
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	stage.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	box.offset_left = 16
-	box.offset_right = -16
-	stage.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.custom_minimum_size = Vector2(1240, 0)
+	scroll.add_child(box)
+	box.add_theme_constant_override("separation", 8)
 	box.add_child(_three_q("station3"))
+
 	var note := Label.new()
-	note.text = "主证据：教材无反馈微波炉图。不要画直饮水。S3-01 不作 K 回边底。"
-	note.modulate = Color(0.5, 0.25, 0.1)
+	note.text = "就画这张微波炉图。别改成直饮水。"
+	note.modulate = Color(0.55, 0.3, 0.1)
 	box.add_child(note)
+
+	# 底图：S3-01 无反馈微波炉（保持比例）。禁止当 K 回边底。
+	var board := PanelContainer.new()
+	board.custom_minimum_size = Vector2(1180, 300)
+	box.add_child(board)
+	var board_v := VBoxContainer.new()
+	board.add_child(board_v)
 	var tex := _tex("res://assets/locked/S3-01.png")
 	if tex:
 		var tr := TextureRect.new()
 		tr.texture = tex
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.custom_minimum_size = Vector2(700, 220)
-		box.add_child(tr)
-	# CHAR-player 四向表：只取一帧小头像示意，不整表当场景
+		tr.custom_minimum_size = Vector2(1100, 220)
+		board_v.add_child(tr)
+	var cap := Label.new()
+	cap.text = "底图＝教材无反馈图（S3-01）。K／L 视频另点播，不共用此底。"
+	cap.modulate = Color(0.4, 0.4, 0.4)
+	board_v.add_child(cap)
+
+	# 玩家一帧（四向表裁切）
 	var player := _tex("res://assets/locked/CHAR-player.png")
 	if player:
 		var atlas := AtlasTexture.new()
 		atlas.atlas = player
 		var w := player.get_width()
 		var h := player.get_height()
-		# assume 4 directions in a strip or grid; take top-left cell
 		atlas.region = Rect2(0, 0, max(1, int(w / 4.0)), max(1, int(h / 4.0)) if h >= w else h)
 		var face := TextureRect.new()
 		face.texture = atlas
-		face.custom_minimum_size = Vector2(64, 64)
+		face.custom_minimum_size = Vector2(48, 48)
 		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		box.add_child(face)
+
 	if not s3_learn_done:
 		var learn := Button.new()
 		learn.text = "打开先学卡"
 		learn.pressed.connect(func():
 			_show_learn("station3", func():
 				s3_learn_done = true
+				s3_step = 0
 				_show_s3()
 			)
 		)
@@ -734,38 +779,90 @@ func _show_s3() -> void:
 		_set_focus(learn)
 		_nav_back(box)
 		return
+
+	# —— 可视作图画布：输入→计算→输出＋检测＋回边 ——
+	box.add_child(_s3_diagram_panel())
+	var step_tip := Label.new()
+	step_tip.text = _s3_step_tip()
+	step_tip.add_theme_font_size_override("font_size", 20)
+	box.add_child(step_tip)
+
 	var cfg: Dictionary = GameState.config.get("stations", {}).get("s3", {})
-	_s3_option_row(box, "补输入", cfg.get("inputOptions", []), "input")
-	_s3_option_row(box, "补输出", cfg.get("outputOptions", []), "output")
-	var det := CheckButton.new()
-	det.text = "放置「检测」块"
-	det.button_pressed = s3_detect
-	det.toggled.connect(func(on):
-		GameState.push_undo({"kind": "s3_field", "field": "s3_detect", "prev": s3_detect})
-		s3_detect = on
-	)
-	box.add_child(det)
-	var edge := CheckButton.new()
-	edge.text = "拉回边：检测结果送回比较"
-	edge.button_pressed = s3_edge
-	edge.toggled.connect(func(on):
-		GameState.push_undo({"kind": "s3_field", "field": "s3_edge", "prev": s3_edge})
-		s3_edge = on
-	)
-	box.add_child(edge)
-	_s3_option_row(box, "改计算文案", cfg.get("computeOptions", []), "compute")
-	var rep := CheckButton.new()
-	rep.text = "（错误示范）只用检测数据、删掉设定期望值"
-	rep.button_pressed = s3_replaced
-	rep.toggled.connect(func(on): s3_replaced = on)
-	box.add_child(rep)
-	var submit := Button.new()
-	submit.text = "提交初稿"
-	submit.pressed.connect(_submit_s3_draft)
-	box.add_child(submit)
+	match s3_step:
+		0:
+			_s3_option_row(box, "补输入（希望达到的温度）", cfg.get("inputOptions", []), "input")
+			var next0 := Button.new()
+			next0.text = "下一步：补输出"
+			next0.disabled = s3_input == ""
+			next0.pressed.connect(func():
+				s3_step = 1
+				_show_s3()
+			)
+			box.add_child(next0)
+			_set_focus(next0 if s3_input != "" else null)
+		1:
+			_s3_option_row(box, "补输出（加热效果）", cfg.get("outputOptions", []), "output")
+			var next1 := Button.new()
+			next1.text = "下一步：放检测"
+			next1.disabled = s3_output == ""
+			next1.pressed.connect(func():
+				s3_step = 2
+				_show_s3()
+			)
+			box.add_child(next1)
+			_set_focus(next1 if s3_output != "" else null)
+		2:
+			var det := Button.new()
+			det.text = "从食物温度这边加上「检测」"
+			det.pressed.connect(func():
+				GameState.push_undo({"kind": "s3_field", "field": "s3_detect", "prev": s3_detect})
+				s3_detect = true
+				s3_step = 3
+				_show_s3()
+			)
+			box.add_child(det)
+			_set_focus(det)
+		3:
+			var edge := Button.new()
+			edge.text = "拉回边：检测结果送回比较"
+			edge.pressed.connect(func():
+				GameState.push_undo({"kind": "s3_field", "field": "s3_edge", "prev": s3_edge})
+				s3_edge = true
+				s3_step = 4
+				_show_s3()
+			)
+			box.add_child(edge)
+			_set_focus(edge)
+		4:
+			_s3_option_row(box, "改计算（点选句块）", cfg.get("computeOptions", []), "compute")
+			var warn := Label.new()
+			warn.text = "期望值还要留着，别删掉。"
+			warn.modulate = Color(0.55, 0.3, 0.1)
+			box.add_child(warn)
+			var next4 := Button.new()
+			next4.text = "下一步：交初稿"
+			next4.disabled = s3_compute == ""
+			next4.pressed.connect(func():
+				s3_step = 5
+				_show_s3()
+			)
+			box.add_child(next4)
+			_set_focus(next4 if s3_compute != "" else null)
+		_:
+			var submit := Button.new()
+			submit.text = "提交初稿（先交再对照）"
+			submit.pressed.connect(_submit_s3_draft)
+			box.add_child(submit)
+			_set_focus(submit)
+
 	if s3_submitted_once:
+		var sep := HSeparator.new()
+		box.add_child(sep)
+		var after := Label.new()
+		after.text = "初稿已交。可对照，也可改完再核验。"
+		box.add_child(after)
 		var edge_v := Button.new()
-		edge_v.text = "教师向／首交后：看回边说明（K，点播）"
+		edge_v.text = "点播回边说明（K）"
 		edge_v.pressed.connect(func():
 			s3_edge_played = true
 			_play_video_key("K")
@@ -775,12 +872,16 @@ func _show_s3() -> void:
 		if ph:
 			var tr2 := TextureRect.new()
 			tr2.texture = ph
-			tr2.custom_minimum_size = Vector2(480, 140)
+			tr2.custom_minimum_size = Vector2(520, 150)
 			tr2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr2.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			box.add_child(tr2)
+		var bound := Label.new()
+		bound.text = "科学边界：有反馈≠一次永远完美。不说「闭环」。"
+		bound.modulate = Color(0.45, 0.25, 0.1)
+		box.add_child(bound)
 		var e6 := Label.new()
-		e6.text = "比无反馈时，多了哪两个过程？（可多选）"
+		e6.text = "比无反馈时，多了哪两个过程？"
 		box.add_child(e6)
 		for o in cfg.get("twoProcessOptions", []):
 			var cb := CheckBox.new()
@@ -789,18 +890,28 @@ func _show_s3() -> void:
 			cb.toggled.connect(func(on, oid=str(o.get("id"))):
 				if on and oid not in s3_two:
 					s3_two.append(oid)
-				elif not on and oid in s3_two:
+				elif (not on) and oid in s3_two:
 					s3_two.erase(oid)
 			)
 			box.add_child(cb)
+		# 布置 vs 运行分离
+		var arrange := Label.new()
+		arrange.text = "先布置期望温度（不生成记录）"
+		box.add_child(arrange)
 		var sim_row := HBoxContainer.new()
 		box.add_child(sim_row)
+		var lab_sp := Label.new()
+		lab_sp.text = "期望 %d℃" % s3_setpoint
+		sim_row.add_child(lab_sp)
 		var slider := HSlider.new()
 		slider.min_value = 40
 		slider.max_value = 90
 		slider.value = s3_setpoint
-		slider.custom_minimum_size = Vector2(200, 20)
-		slider.value_changed.connect(func(v): s3_setpoint = int(v))
+		slider.custom_minimum_size = Vector2(220, 24)
+		slider.value_changed.connect(func(v, lab=lab_sp):
+			s3_setpoint = int(v)
+			lab.text = "期望 %d℃" % s3_setpoint
+		)
 		sim_row.add_child(slider)
 		var run := Button.new()
 		run.text = "运行这一组（看完≠过关）"
@@ -808,15 +919,118 @@ func _show_s3() -> void:
 			s3_sim_played = true
 			_play_video_key("L")
 		)
-		sim_row.add_child(run)
+		box.add_child(run)
 		var final := Button.new()
-		final.text = "提交核验（E5+E6）"
+		final.text = "提交核验"
 		final.pressed.connect(_submit_s3_final)
 		box.add_child(final)
 		_set_focus(final)
-	else:
-		_set_focus(submit)
+
+	var back_step := Button.new()
+	back_step.text = "画布上一步"
+	back_step.pressed.connect(func():
+		if s3_step > 0 and not s3_submitted_once:
+			s3_step -= 1
+			_show_s3()
+	)
+	box.add_child(back_step)
 	_nav_back(box)
+
+
+func _s3_step_tip() -> String:
+	match s3_step:
+		0:
+			return "人们希望达到的温度，记在输入。"
+		1:
+			return "输出连到加热效果／食物温度。"
+		2:
+			return "从食物温度这边加上检测。"
+		3:
+			return "把检测结果送回比较。"
+		4:
+			return "改成：检测数据与期望比较。"
+		_:
+			return "先交你的图，再对照。"
+
+
+func _s3_diagram_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(1180, 160)
+	var root := VBoxContainer.new()
+	panel.add_child(root)
+	var title := Label.new()
+	title.text = "作图画布（布置中｜提交后才对照）"
+	root.add_child(title)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	root.add_child(row)
+	row.add_child(_s3_block("输入", _s3_input_label(), s3_input != ""))
+	row.add_child(_s3_arrow("→"))
+	row.add_child(_s3_block("计算", _s3_compute_label(), s3_compute != ""))
+	row.add_child(_s3_arrow("→"))
+	row.add_child(_s3_block("输出", _s3_output_label(), s3_output != ""))
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 10)
+	root.add_child(row2)
+	row2.add_child(_s3_block("检测", "食物温度→检测" if s3_detect else "（未放置）", s3_detect))
+	row2.add_child(_s3_arrow("回边↑" if s3_edge else "…"))
+	row2.add_child(_s3_block("回边", "送回比较端" if s3_edge else "（未拉回边）", s3_edge))
+	var keep := Label.new()
+	keep.text = "期望值仍保留" if not s3_replaced and s3_compute != "replace_setpoint" else "⚠ 不要删掉期望值"
+	keep.modulate = Color(0.2, 0.5, 0.35) if not (s3_replaced or s3_compute == "replace_setpoint") else Color(0.7, 0.2, 0.1)
+	root.add_child(keep)
+	return panel
+
+
+func _s3_block(title: String, body: String, ok: bool) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(200, 72)
+	var v := VBoxContainer.new()
+	p.add_child(v)
+	var t := Label.new()
+	t.text = title + (" ✓" if ok else "")
+	t.modulate = Color(0.1, 0.55, 0.4) if ok else Color(0.35, 0.35, 0.35)
+	v.add_child(t)
+	var b := Label.new()
+	b.text = body
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(b)
+	return p
+
+
+func _s3_arrow(txt: String) -> Label:
+	var l := Label.new()
+	l.text = txt
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
+
+func _s3_input_label() -> String:
+	if s3_input == "setpoint_temp":
+		return "设定的温度期望值"
+	if s3_input == "heat_time_only":
+		return "只写加热时间"
+	if s3_input == "drink_temp":
+		return "直饮水（错误）"
+	return "（未选）"
+
+
+func _s3_output_label() -> String:
+	if s3_output == "heat_or_not":
+		return "加热或不加热→食物温度"
+	if s3_output == "beep_only":
+		return "只发提示音"
+	return "（未选）"
+
+
+func _s3_compute_label() -> String:
+	if s3_compute == "compare_then_command":
+		return "检测数据与期望比较→指令"
+	if s3_compute == "time_only":
+		return "仍按时间生成指令"
+	if s3_compute == "replace_setpoint":
+		return "删掉期望（错误）"
+	return "（未改）"
 
 
 func _s3_option_row(box: VBoxContainer, title: String, options: Array, which: String) -> void:
@@ -824,10 +1038,12 @@ func _s3_option_row(box: VBoxContainer, title: String, options: Array, which: St
 	lab.text = title
 	box.add_child(lab)
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
 	for o in options:
 		var b := Button.new()
 		b.text = str(o.get("text"))
+		# 未作答零高亮：不给单个选项加发光样式
 		b.pressed.connect(func(oid=str(o.get("id"))):
 			match which:
 				"input":
@@ -839,15 +1055,26 @@ func _s3_option_row(box: VBoxContainer, title: String, options: Array, which: St
 				"compute":
 					GameState.push_undo({"kind": "s3_field", "field": "s3_compute", "prev": s3_compute})
 					s3_compute = oid
-					if oid == "replace_setpoint":
-						s3_replaced = true
+					s3_replaced = (oid == "replace_setpoint")
+			_toast("已选，可点下一步")
+			_show_s3()
 		)
 		row.add_child(b)
 
 
 func _submit_s3_draft() -> void:
+	# 布置未齐时不解锁对照
+	if s3_input == "" or s3_output == "" or not s3_detect or not s3_edge or s3_compute == "":
+		_toast("先把输入、输出、检测、回边、计算补齐")
+		return
+	if s3_input == "drink_temp":
+		_toast("主证据在微波炉图，直饮水以后再迁移。")
+		s3_input = ""
+		s3_step = 0
+		_show_s3()
+		return
 	s3_submitted_once = true
-	_toast("初稿已交，可对照后改；完整答案图仅此后出现")
+	_toast("初稿已交。可对照后改。")
 	_show_s3()
 
 
@@ -869,11 +1096,11 @@ func _submit_s3_final() -> void:
 	ClassroomBridge.report_station("station3", payload)
 	await GameState.state_changed
 	if GameState.station_verified("station3"):
-		_toast("S3 已核验，考核已开考" if GameState.exam_unlocked else "S3 已核验")
+		_toast("S3 已核验" + ("，考核已开考" if GameState.exam_unlocked else ""))
 		_show_map()
 	else:
 		GameState.misses["station3"] = int(GameState.misses.get("station3", 0)) + 1
-		_toast("检查：检测、回边、比较文案，且不要删掉期望值")
+		_toast("还缺检测、回边或比较。期望值要留着。")
 
 
 # ---------- Exam ----------
@@ -1024,12 +1251,17 @@ func _nav_back(box: VBoxContainer) -> void:
 
 func _set_focus(ctrl: Control) -> void:
 	if ctrl == null:
+		focus_ring.visible = false
 		return
 	await get_tree().process_frame
+	if not is_instance_valid(ctrl):
+		return
 	var r := ctrl.get_global_rect()
+	# 脚底焦点环：落在控件下方，不挡脸
 	focus_ring.visible = true
-	focus_ring.global_position = Vector2(r.position.x, r.position.y + r.size.y - 8)
-	focus_ring.size = Vector2(max(40, r.size.x), 12)
+	focus_ring.global_position = Vector2(r.position.x, r.position.y + r.size.y - 6)
+	focus_ring.size = Vector2(max(48, r.size.x), 14)
+	focus_ring.color = Color(1.0, 0.85, 0.15, 0.4)
 
 
 func _tex(path: String) -> Texture2D:

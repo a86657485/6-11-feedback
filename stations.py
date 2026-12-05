@@ -40,7 +40,7 @@ FIRST_LEARN = {
         "lines": [
             "爸爸检查衣服，觉得不净，再开洗。",
             "小智试探食物，觉得不热，再加热。",
-            "这两次都是人去获取反馈，再决定要不要再开。",
+            "这是人获取反馈，再决定要不要再开。",
         ],
     },
     "station3": {
@@ -316,7 +316,7 @@ def public_station_bootstrap() -> dict:
         "s2": {"options": S2_OPTIONS},
         "s3": {
             "inputOptions": [
-                {"id": "setpoint_temp", "text": "设定的温度期望值（希望达到的温度）"},
+                {"id": "setpoint_temp", "text": "希望达到的温度（期望值）"},
                 {"id": "heat_time_only", "text": "只写加热时间"},
                 {"id": "drink_temp", "text": "直饮水温度（错误顶替）"},
             ],
@@ -325,7 +325,7 @@ def public_station_bootstrap() -> dict:
                 {"id": "beep_only", "text": "只发出提示音"},
             ],
             "computeOptions": [
-                {"id": "compare_then_command", "text": "检测到的温度数据与期望值比较，生成指令"},
+                {"id": "compare_then_command", "text": "检测数据与期望值比较，再生成指令"},
                 {"id": "time_only", "text": "按选定的加热挡位和加热时间，生成指令"},
                 {"id": "replace_setpoint", "text": "只用检测数据，删掉设定期望值"},
             ],

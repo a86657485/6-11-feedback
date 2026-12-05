@@ -178,6 +178,9 @@ class Handler(BaseHTTPRequestHandler):
                 )
             if path in {"/teacher", "/teacher/"}:
                 return self.send_file(STATIC / "teacher.html")
+            if path in {"/reward-pending", "/reward-pending/", "/reward", "/reward/"}:
+                # 奖励壳未对齐：只给说明页，不提供未对齐可玩成品
+                return self.send_file(STATIC / "reward_pending.html")
             if path == "/":
                 index = GODOT_EXPORT / "index.html"
                 if index.is_file():
