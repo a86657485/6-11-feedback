@@ -47,8 +47,8 @@ class BankTests(unittest.TestCase):
             self.assertNotIn("D1", q.get("prompt", ""))
 
     def test_grade_known_answers(self):
-        self.assertTrue(bank.grade_item("g6l11-b01", "A"))
-        self.assertFalse(bank.grade_item("g6l11-b01", "B"))
+        self.assertTrue(bank.grade_item("g6l11-b01", "C"))
+        self.assertFalse(bank.grade_item("g6l11-b01", "A"))
         self.assertTrue(bank.grade_item("g6l11-b14", "B"))
         self.assertTrue(bank.grade_item("g6l11-c04", "heat"))
 

@@ -1382,25 +1382,8 @@ func _show_exam() -> void:
 	prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	prompt.add_theme_font_size_override("font_size", 20)
 	box.add_child(prompt)
-	# 作图／回边类：微波炉含反馈图（S3-02 占位）；绝不用直饮水图，也不拿 S3-01 冒充含反馈
-	var code := str(q.get("code", ""))
-	if code in ["B11", "B12", "B13", "B14", "B15", "B16", "C03", "C04"]:
-		var cap := Label.new()
-		cap.text = "参照：微波炉含反馈图（占位）"
-		cap.modulate = Color(0.4, 0.4, 0.4)
-		box.add_child(cap)
-		var mw := _tex("res://assets/placeholders/S3-02.png")
-		if mw:
-			var tr := TextureRect.new()
-			tr.texture = mw
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.custom_minimum_size = Vector2(640, 200)
-			box.add_child(tr)
-		var ban := Label.new()
-		ban.text = "不作直饮水图判分。"
-		ban.modulate = Color(0.55, 0.3, 0.1)
-		box.add_child(ban)
+	# 作图题：按题库 diagramRef／diagramKind 选底图；禁止直饮水图；S3-01 不得冒充含反馈
+	_attach_exam_diagram(box, q)
 	var qid := str(q.get("id"))
 	var answered = exam_responses.has(qid)
 	if q.get("type") in ["single_choice", "judgment"]:
@@ -1515,6 +1498,59 @@ func _show_exam() -> void:
 	tip2.modulate = Color(0.45, 0.45, 0.45)
 	nav.add_child(tip2)
 	_nav_back(box)
+
+
+
+func _attach_exam_diagram(box: VBoxContainer, q: Dictionary) -> void:
+	var ref := str(q.get("diagramRef", "")).strip_edges()
+	if ref == "":
+		return
+	var kind := str(q.get("diagramKind", "microwave")).strip_edges()
+	if kind != "" and kind != "microwave":
+		# 本课只展示微波炉图；直饮水等种类直接拒绝
+		var reject := Label.new()
+		reject.text = "本题图须为微波炉过程。"
+		reject.modulate = Color(0.55, 0.3, 0.1)
+		box.add_child(reject)
+		return
+	var note := str(q.get("diagramNote", "")).strip_edges()
+	var path := ""
+	var fallback_cap := ""
+	match ref:
+		"S3-01":
+			path = "res://assets/locked/S3-01.png"
+			# 无反馈底／反例：说明不得写成「含反馈图」
+			fallback_cap = "无反馈微波炉底图（反例）"
+		"S3-02":
+			path = "res://assets/placeholders/S3-02.png"
+			fallback_cap = "参照：含反馈图（占位）"
+		_:
+			var unk := Label.new()
+			unk.text = "示意图未配置。"
+			unk.modulate = Color(0.55, 0.3, 0.1)
+			box.add_child(unk)
+			return
+	# 若题库自带说明，优先用；但仍禁止把 S3-01 说成含反馈
+	var cap_text := note if note != "" else fallback_cap
+	if ref == "S3-01" and ("含反馈图" in cap_text) and ("无反馈" not in cap_text):
+		cap_text = fallback_cap
+	var cap := Label.new()
+	cap.text = cap_text
+	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cap.modulate = Color(0.4, 0.4, 0.4)
+	box.add_child(cap)
+	var mw := _tex(path)
+	if mw:
+		var tr := TextureRect.new()
+		tr.texture = mw
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(640, 200)
+		box.add_child(tr)
+	var ban := Label.new()
+	ban.text = "不作直饮水图判分。"
+	ban.modulate = Color(0.55, 0.3, 0.1)
+	box.add_child(ban)
 
 
 func _miss_tip(station: String) -> String:

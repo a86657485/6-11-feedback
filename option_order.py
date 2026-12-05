@@ -6,8 +6,8 @@ import hashlib
 import json
 
 # 编程侧起草，待独审 — 非老师已批准
-BANK_VERSION = "g6l11-draft-v1-20261205-pending-review"
-PAPER_VERSION = "g6l11-paper-A-draft-v1-20261205-pending-review"
+BANK_VERSION = "g6l11-draft-v2-20261205-pending-review"
+PAPER_VERSION = "g6l11-paper-A-draft-v2-20261205-pending-review"
 
 
 def option_key(student_id: str, question_id: str, option_id: str) -> str:
