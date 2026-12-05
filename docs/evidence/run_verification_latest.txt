@@ -7,20 +7,20 @@ test_grade_known_answers (test_bank_and_http.BankTests.test_grade_known_answers)
 test_public_hides_goal_and_answers (test_bank_and_http.BankTests.test_public_hides_goal_and_answers) ... ok
 test_forbidden_ports (test_bank_and_http.HttpTests.test_forbidden_ports) ... ok
 test_formal_roster_counts_if_present (test_bank_and_http.HttpTests.test_formal_roster_counts_if_present) ... ok
-test_health_and_teacher (test_bank_and_http.HttpTests.test_health_and_teacher) ... [2026-12-05T13:45:43+08:00] "GET /api/health HTTP/1.1" 200 -
-[2026-12-05T13:45:43+08:00] "GET /api/teacher HTTP/1.1" 200 -
+test_health_and_teacher (test_bank_and_http.HttpTests.test_health_and_teacher) ... [2026-12-05T18:49:20+08:00] "GET /api/health HTTP/1.1" 200 -
+[2026-12-05T18:49:20+08:00] "GET /api/teacher HTTP/1.1" 200 -
 ok
-test_login_stations_exam_refresh_fields (test_bank_and_http.HttpTests.test_login_stations_exam_refresh_fields) ... [2026-12-05T13:45:43+08:00] "POST /api/login HTTP/1.1" 200 -
-[2026-12-05T13:45:43+08:00] "POST /api/intro HTTP/1.1" 200 -
-[2026-12-05T13:45:43+08:00] "POST /api/station HTTP/1.1" 200 -
-[2026-12-05T13:45:43+08:00] "GET /api/state HTTP/1.1" 200 -
-[2026-12-05T13:45:43+08:00] "POST /api/station HTTP/1.1" 200 -
-[2026-12-05T13:45:43+08:00] "POST /api/station HTTP/1.1" 200 -
-[2026-12-05T13:45:43+08:00] "GET /api/exam?challenge=1 HTTP/1.1" 200 -
-[2026-12-05T13:45:43+08:00] "POST /api/exam/submit HTTP/1.1" 200 -
-[2026-12-05T13:45:43+08:00] "GET /api/state HTTP/1.1" 200 -
-[2026-12-05T13:45:43+08:00] "POST /api/redeem HTTP/1.1" 200 -
-[2026-12-05T13:45:43+08:00] "GET /api/teacher.csv HTTP/1.1" 200 -
+test_login_stations_exam_refresh_fields (test_bank_and_http.HttpTests.test_login_stations_exam_refresh_fields) ... [2026-12-05T18:49:20+08:00] "POST /api/login HTTP/1.1" 200 -
+[2026-12-05T18:49:20+08:00] "POST /api/intro HTTP/1.1" 200 -
+[2026-12-05T18:49:20+08:00] "POST /api/station HTTP/1.1" 200 -
+[2026-12-05T18:49:20+08:00] "GET /api/state HTTP/1.1" 200 -
+[2026-12-05T18:49:20+08:00] "POST /api/station HTTP/1.1" 200 -
+[2026-12-05T18:49:20+08:00] "POST /api/station HTTP/1.1" 200 -
+[2026-12-05T18:49:20+08:00] "GET /api/exam?challenge=1 HTTP/1.1" 200 -
+[2026-12-05T18:49:20+08:00] "POST /api/exam/submit HTTP/1.1" 200 -
+[2026-12-05T18:49:20+08:00] "GET /api/state HTTP/1.1" 200 -
+[2026-12-05T18:49:20+08:00] "POST /api/redeem HTTP/1.1" 200 -
+[2026-12-05T18:49:20+08:00] "GET /api/teacher.csv HTTP/1.1" 200 -
 ok
 test_s1_pass (test_bank_and_http.StationTests.test_s1_pass) ... ok
 test_s2_pass (test_bank_and_http.StationTests.test_s2_pass) ... ok
@@ -28,24 +28,24 @@ test_s3_pass (test_bank_and_http.StationTests.test_s3_pass) ... ok
 test_s3_rejects_drink (test_bank_and_http.StationTests.test_s3_rejects_drink) ... ok
 
 ----------------------------------------------------------------------
-Ran 12 tests in 0.721s
+Ran 12 tests in 0.727s
 
 OK
 ==== static_audit ====
 static_audit PASS
 ==== export sizes (if present) ====
-total 46664
-drwxr-xr-x 2 box box     4096 Dec  5 13:42 .
+total 46668
+drwxr-xr-x 2 box box     4096 Dec  5 18:49 .
 drwxr-xr-x 3 box box     4096 Dec  5 13:24 ..
--rw-r--r-- 1 box box     3304 Dec  5 13:42 index.apple-touch-icon.png
+-rw-r--r-- 1 box box     3304 Dec  5 18:49 index.apple-touch-icon.png
 -rw-r--r-- 1 box box      981 Dec  5 13:28 index.apple-touch-icon.png.import
--rw-r--r-- 1 box box     2973 Dec  5 13:42 index.audio.position.worklet.js
--rw-r--r-- 1 box box     7298 Dec  5 13:42 index.audio.worklet.js
--rw-r--r-- 1 box box     5504 Dec  5 13:42 index.html
--rw-r--r-- 1 box box     1637 Dec  5 13:42 index.icon.png
+-rw-r--r-- 1 box box     2973 Dec  5 18:49 index.audio.position.worklet.js
+-rw-r--r-- 1 box box     7298 Dec  5 18:49 index.audio.worklet.js
+-rw-r--r-- 1 box box     5703 Dec  5 18:49 index.html
+-rw-r--r-- 1 box box     1637 Dec  5 18:49 index.icon.png
 -rw-r--r-- 1 box box      945 Dec  5 13:28 index.icon.png.import
--rw-r--r-- 1 box box   279815 Dec  5 13:42 index.js
--rw-r--r-- 1 box box  7908920 Dec  5 13:42 index.pck
--rw-r--r-- 1 box box    21443 Dec  5 13:42 index.png
+-rw-r--r-- 1 box box   279815 Dec  5 18:49 index.js
+-rw-r--r-- 1 box box  7909560 Dec  5 18:49 index.pck
+-rw-r--r-- 1 box box    21443 Dec  5 18:49 index.png
 -rw-r--r-- 1 box box      930 Dec  5 13:28 index.png.import
--rw-r--r-- 1 box box 39514754 Dec  5 13:42 index.wasm
+-rw-r--r-- 1 box box 39514754 Dec  5 18:49 index.wasm
