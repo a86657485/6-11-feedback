@@ -22,22 +22,29 @@
       var passed = rows.filter(function (s) { return s.knowledgePassed; }).length;
       var examed = rows.filter(function (s) { return !s.absent; }).length;
       var hints = rows.reduce(function (n, s) { return n + (s.hintUsed || 0); }, 0);
+      var den = dens[cid] || "?";
       var el = document.createElement("div");
       el.className = "pill";
-      el.innerHTML = "<span>" + cid + "（分母 " + (dens[cid] || "?") + "）</span><b>" + passed + " / " + (dens[cid] || "?") + " 达标</b><span>已完卷 " + examed + "，法宝使用 " + hints + "</span>";
+      el.innerHTML = '<span class="cid">' + cid + ' · 分母 ' + den + '</span>' +
+        '<span class="big">' + passed + ' / ' + den + '</span>' +
+        '<span class="sub">完卷 ' + examed + ' · 法宝 ' + hints + '</span>';
       box.appendChild(el);
     });
   }
   function scoreLabel(row, field) {
-    if (row.absent || row[field] == null || row[field] === "") return "未考／尚无证据";
+    if (row.absent || row[field] == null || row[field] === "") return "未考";
     return String(row[field]);
   }
-  function passLabel(row, field) {
-    if (row.absent) return "未考／尚无证据";
-    return row[field] ? "是" : "否";
+  function stationChip(row, id) {
+    var ok = row.stations && row.stations[id];
+    return '<span class="chip ' + (ok ? 'ok' : 'no') + '">' + (ok ? '过' : '—') + '</span>';
   }
-  function station(row, id) {
-    return row.stations && row.stations[id] ? "过" : "—";
+  function yesNoChip(row, field, absentAware) {
+    if (absentAware && row.absent) return '<span class="chip nope">未考</span>';
+    if (field === 'rewardEligible') {
+      return '<span class="chip ' + (row.rewardEligible ? 'yes' : 'nope') + '">' + (row.rewardEligible ? '是' : '否') + '</span>';
+    }
+    return '<span class="chip ' + (row[field] ? 'yes' : 'nope') + '">' + (row[field] ? '是' : '否') + '</span>';
   }
   function filtered() {
     var cid = $("f-class").value;
@@ -79,23 +86,25 @@
     rows.forEach(function (s) {
       var tr = document.createElement("tr");
       if (s.absent) tr.className = "miss";
+      var name = (s.displayName || "") + (s.guest ? "（外）" : "");
       var cells = [
         s.classId || "",
-        (s.displayName || "") + (s.guest ? "（名单外）" : ""),
-        station(s, "station1"),
-        station(s, "station2"),
-        station(s, "station3"),
+        name,
+        stationChip(s, "station1"),
+        stationChip(s, "station2"),
+        stationChip(s, "station3"),
         scoreLabel(s, "baseCorrect"),
         scoreLabel(s, "challengeCorrect"),
-        passLabel(s, "knowledgePassed"),
-        s.rewardEligible ? "是" : "否",
-        String(s.hintUsed || 0) + " / 5",
-        s.latestAt || ""
+        yesNoChip(s, "knowledgePassed", true),
+        yesNoChip(s, "rewardEligible", false),
+        String(s.hintUsed || 0) + "/5",
+        (s.latestAt || "").replace("T", " ").slice(0, 16)
       ];
       cells.forEach(function (c, i) {
         var td = document.createElement("td");
         if (s.absent && (i === 5 || i === 6 || i === 7)) td.className = "absent";
-        td.textContent = c;
+        if (i >= 2 && i <= 4 || i === 7 || i === 8) td.innerHTML = c;
+        else td.textContent = c;
         tr.appendChild(td);
       });
       tb.appendChild(tr);

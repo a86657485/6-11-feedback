@@ -221,7 +221,15 @@ func on_roster(data: Dictionary) -> void:
 
 func on_exam_paper(data: Dictionary) -> void:
 	exam_questions = data.get("questions", [])
-	exam_index = 0
+	# 解锁挑战层时跳到首道挑战题，不重刷基础层
+	if exam_include_challenge:
+		exam_index = 0
+		for i in range(exam_questions.size()):
+			if str(exam_questions[i].get("tier", "")) == "challenge":
+				exam_index = i
+				break
+	else:
+		exam_index = 0
 	_show_exam()
 
 
@@ -254,6 +262,12 @@ func _undo() -> void:
 		"s3_field":
 			set(str(item.get("field")), item.get("prev"))
 			_show_s3()
+		"exam":
+			var qid := str(item.get("qid"))
+			exam_responses.erase(qid)
+			exam_index = int(item.get("prev_index", exam_index))
+			_toast("已撤回本题")
+			_show_exam()
 		_:
 			_toast("已撤回")
 
@@ -284,22 +298,50 @@ func _reset_current() -> void:
 
 
 func _replay_story() -> void:
-	# 二刷：首帧起可关
+	# 二刷：首帧起可关，不必逐句看完
+	var beats := [
+		"闹钟响了，人却不一定起床？",
+		"妈妈怎样一直叫到人起床？",
+		"本课去哪玩：日常／值日室／微波炉图",
+		"先搞清：机器为啥不知道好不好",
+	]
 	var p := PanelContainer.new()
 	p.name = "Replay"
 	p.set_anchors_and_offsets_preset(PRESET_CENTER)
-	p.custom_minimum_size = Vector2(480, 220)
+	p.custom_minimum_size = Vector2(560, 300)
 	stage.add_child(p)
 	var v := VBoxContainer.new()
 	p.add_child(v)
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	var title := Label.new()
+	title.text = "剧情回放"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
 	var close := Button.new()
-	close.text = "× 关闭回放"
+	close.text = "× 关闭"
 	close.pressed.connect(func(): p.queue_free())
-	v.add_child(close)
-	var lab := Label.new()
-	lab.text = "剧情回放（可随时关闭，不必逐句看完）"
-	lab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(lab)
+	top.add_child(close)
+	var tip := Label.new()
+	tip.text = "可随时关，不必看完。"
+	tip.modulate = Color(0.4, 0.45, 0.42)
+	v.add_child(tip)
+	var body := Label.new()
+	body.text = beats[0]
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(body)
+	var state := {"i": 0}
+	var next := Button.new()
+	next.text = "下一段"
+	next.pressed.connect(func():
+		state["i"] = int(state["i"]) + 1
+		if int(state["i"]) >= beats.size():
+			p.queue_free()
+			return
+		body.text = str(beats[int(state["i"])])
+	)
+	v.add_child(next)
+	_set_focus(close)
 
 
 func _show_login() -> void:
@@ -449,6 +491,14 @@ func _show_map() -> void:
 	var h := Label.new()
 	h.text = "%s｜刚好能用升级行动" % GameState.display_name
 	box.add_child(h)
+	var mb := _tex("res://assets/locked/MB-01.png")
+	if mb:
+		var tr := TextureRect.new()
+		tr.texture = mb
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(640, 180)
+		box.add_child(tr)
 	var tip := Label.new()
 	tip.text = _map_branch_tip()
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -729,7 +779,7 @@ func _show_s1() -> void:
 			_show_map()
 		else:
 			GameState.misses["station1"] = int(GameState.misses.get("station1", 0)) + 1
-			_toast("还不对，看看反馈是不是「怎么知道结果」")
+			_toast(_miss_tip("station1"))
 	)
 	box.add_child(submit)
 	_set_focus(submit)
@@ -806,7 +856,7 @@ func _show_s2() -> void:
 			_show_map()
 		else:
 			GameState.misses["station2"] = int(GameState.misses.get("station2", 0)) + 1
-			_toast("再想想：是人在看效果，还是机器自己知道？")
+			_toast(_miss_tip("station2"))
 	)
 	box.add_child(submit)
 	_set_focus(submit)
@@ -1252,18 +1302,21 @@ func _submit_s3_final() -> void:
 		_show_map()
 	else:
 		GameState.misses["station3"] = int(GameState.misses.get("station3", 0)) + 1
-		_toast("还缺检测、回边或比较。期望值要留着。")
+		_toast(_miss_tip("station3"))
 
 
 # ---------- Exam ----------
 func _show_exam() -> void:
 	screen = "exam"
 	_clear_stage()
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	stage.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	box.offset_left = 24
-	box.offset_right = -24
-	stage.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.custom_minimum_size = Vector2(1100, 0)
+	box.add_theme_constant_override("separation", 8)
+	scroll.add_child(box)
 	if exam_questions.is_empty():
 		var l := Label.new()
 		l.text = "题库加载中或未开考"
@@ -1271,18 +1324,27 @@ func _show_exam() -> void:
 		_nav_back(box)
 		return
 	if exam_index >= exam_questions.size():
+		var layer := Label.new()
+		layer.text = "基础层已答完" if not exam_include_challenge else "挑战层已答完"
+		layer.add_theme_font_size_override("font_size", 22)
+		box.add_child(layer)
 		var done := Label.new()
-		done.text = "已到末题。可提交；挑战层在基础提交后按需再开。"
+		done.text = "可交卷。挑战层只加分，不扣基础。"
 		box.add_child(done)
+		var warn := Label.new()
+		warn.text = "达标线为推荐待审，非已批准。"
+		warn.modulate = Color(0.55, 0.35, 0.1)
+		box.add_child(warn)
 		var submit := Button.new()
 		submit.text = "交卷"
 		submit.pressed.connect(func():
 			ClassroomBridge.submit_exam(exam_responses, true)
 			await GameState.state_changed
-			_toast("已交卷。达标线为推荐待审，非已批准。")
+			_toast("已交卷。达标线待审。")
 			_show_map()
 		)
 		box.add_child(submit)
+		_set_focus(submit)
 		if not exam_include_challenge:
 			var ch := Button.new()
 			ch.text = "解锁挑战层（只加分）"
@@ -1291,22 +1353,68 @@ func _show_exam() -> void:
 				ClassroomBridge.exam_paper(true)
 			)
 			box.add_child(ch)
+		var back_q := Button.new()
+		back_q.text = "回上一题"
+		back_q.pressed.connect(func():
+			if exam_index > 0:
+				exam_index -= 1
+				_show_exam()
+		)
+		box.add_child(back_q)
 		_nav_back(box)
 		return
 	var q: Dictionary = exam_questions[exam_index]
+	var tier := str(q.get("tier", "base"))
+	var tier_lab := Label.new()
+	if tier == "challenge":
+		tier_lab.text = "挑战层 · 只加分"
+		tier_lab.modulate = Color(0.55, 0.35, 0.1)
+	else:
+		tier_lab.text = "基础层"
+		tier_lab.modulate = Color(0.15, 0.45, 0.4)
+	tier_lab.add_theme_font_size_override("font_size", 18)
+	box.add_child(tier_lab)
 	var head := Label.new()
-	head.text = "第 %d／%d 题（%s）" % [exam_index + 1, exam_questions.size(), q.get("tier", "")]
+	head.text = "第 %d／%d 题" % [exam_index + 1, exam_questions.size()]
 	box.add_child(head)
 	var prompt := Label.new()
 	prompt.text = str(q.get("prompt"))
 	prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	prompt.add_theme_font_size_override("font_size", 20)
 	box.add_child(prompt)
+	# 作图／回边类：微波炉含反馈图（S3-02 占位）；绝不用直饮水图，也不拿 S3-01 冒充含反馈
+	var code := str(q.get("code", ""))
+	if code in ["B11", "B12", "B13", "B14", "B15", "B16", "C03", "C04"]:
+		var cap := Label.new()
+		cap.text = "参照：微波炉含反馈图（占位）"
+		cap.modulate = Color(0.4, 0.4, 0.4)
+		box.add_child(cap)
+		var mw := _tex("res://assets/placeholders/S3-02.png")
+		if mw:
+			var tr := TextureRect.new()
+			tr.texture = mw
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.custom_minimum_size = Vector2(640, 200)
+			box.add_child(tr)
+		var ban := Label.new()
+		ban.text = "不作直饮水图判分。"
+		ban.modulate = Color(0.55, 0.3, 0.1)
+		box.add_child(ban)
+	var qid := str(q.get("id"))
+	var answered = exam_responses.has(qid)
 	if q.get("type") in ["single_choice", "judgment"]:
 		for o in q.get("options", []):
 			var b := Button.new()
+			var oid := str(o.get("id"))
 			b.text = str(o.get("text"))
-			b.pressed.connect(func(oid=str(o.get("id")), qid=str(q.get("id"))):
-				exam_responses[qid] = oid
+			# 未作答零高亮；已答仅回显已选项
+			if answered and str(exam_responses.get(qid)) == oid:
+				b.text = "✓ " + b.text
+				b.modulate = Color(0.85, 1.0, 0.9)
+			b.pressed.connect(func(sel=oid):
+				GameState.push_undo({"kind": "exam", "qid": qid, "prev_index": exam_index})
+				exam_responses[qid] = sel
 				exam_index += 1
 				_show_exam()
 			)
@@ -1314,7 +1422,11 @@ func _show_exam() -> void:
 	elif q.get("type") in ["order", "blocks"]:
 		var cards: Array = q.get("cards", [])
 		var order: Array = []
+		var tip := Label.new()
+		tip.text = "按顺序点积木。未点完前不交卷。"
+		box.add_child(tip)
 		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
 		box.add_child(row)
 		for c in cards:
 			var b := Button.new()
@@ -1323,32 +1435,22 @@ func _show_exam() -> void:
 				order.append(t)
 				btn.disabled = true
 				if order.size() == cards.size():
-					exam_responses[str(q.get("id"))] = order
+					GameState.push_undo({"kind": "exam", "qid": qid, "prev_index": exam_index})
+					exam_responses[qid] = order.duplicate()
 					exam_index += 1
 					_show_exam()
 			)
 			row.add_child(b)
 	elif q.get("type") == "match":
-		# simplified pairwise: build mapping by sequential picks
 		var left: Array = q.get("left", [])
 		var right: Array = q.get("right", [])
 		var info := Label.new()
-		info.text = "点选配对：先点左侧含义对应的右侧（按出现顺序）"
+		info.text = "先看左侧，再点对应右侧。"
 		box.add_child(info)
-		# For skeleton: one-click auto-map by shuffled display order using visible texts
-		var auto := Button.new()
-		auto.text = "按题意完成配对（骨架）"
-		auto.pressed.connect(func():
-			var mapping := {}
-			# Student still chooses: present right buttons for left[0], then left[1] via dialogs is heavy;
-			# Use two-step buttons below.
-			_toast("请依次点右侧选项完成配对")
-		)
-		box.add_child(auto)
 		var state := {"i": 0, "map": {}}
 		var cur := Label.new()
 		if left.size() > 0:
-			cur.text = "当前左侧：" + str(left[0].get("text"))
+			cur.text = "当前：" + str(left[0].get("text"))
 		box.add_child(cur)
 		for r in right:
 			var b := Button.new()
@@ -1361,37 +1463,87 @@ func _show_exam() -> void:
 				state["i"] = i + 1
 				btn.disabled = true
 				if int(state["i"]) >= left.size():
-					exam_responses[str(q.get("id"))] = state["map"]
+					GameState.push_undo({"kind": "exam", "qid": qid, "prev_index": exam_index})
+					exam_responses[qid] = state["map"].duplicate()
 					exam_index += 1
 					_show_exam()
 				else:
-					cur.text = "当前左侧：" + str(left[int(state["i"])].get("text"))
+					cur.text = "当前：" + str(left[int(state["i"])].get("text"))
 			)
 			box.add_child(b)
 	elif q.get("type") == "python_fill":
 		var tmpl := Label.new()
 		tmpl.text = str(q.get("template", ""))
+		tmpl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		box.add_child(tmpl)
 		var edit := LineEdit.new()
 		edit.placeholder_text = "填空"
+		if answered:
+			edit.text = str(exam_responses.get(qid))
 		box.add_child(edit)
 		var ok := Button.new()
 		ok.text = "下一题"
 		ok.pressed.connect(func():
-			exam_responses[str(q.get("id"))] = edit.text
+			GameState.push_undo({"kind": "exam", "qid": qid, "prev_index": exam_index})
+			exam_responses[qid] = edit.text
 			exam_index += 1
 			_show_exam()
 		)
 		box.add_child(ok)
+		_set_focus(ok)
 	else:
 		var skip := Button.new()
-		skip.text = "跳过此题型（骨架）"
+		skip.text = "下一题"
 		skip.pressed.connect(func():
 			exam_index += 1
 			_show_exam()
 		)
 		box.add_child(skip)
+	var nav := HBoxContainer.new()
+	box.add_child(nav)
+	var prev := Button.new()
+	prev.text = "上一题"
+	prev.disabled = exam_index <= 0
+	prev.pressed.connect(func():
+		if exam_index > 0:
+			exam_index -= 1
+			_show_exam()
+	)
+	nav.add_child(prev)
+	var tip2 := Label.new()
+	tip2.text = "提交前不显示对错。"
+	tip2.modulate = Color(0.45, 0.45, 0.45)
+	nav.add_child(tip2)
 	_nav_back(box)
+
+
+func _miss_tip(station: String) -> String:
+	var n := int(GameState.misses.get(station, 1))
+	# 三错递进：方向 → 缩范围 → 二选一（不泄完整答案）
+	match station:
+		"station1":
+			if n <= 1:
+				return "先看：结果是从哪里知道的？"
+			elif n == 2:
+				return "对照「反馈」列和过程列。"
+			else:
+				return "二选一：观察液面，还是继续倒？"
+		"station2":
+			if n <= 1:
+				return "先问：谁在看结果？"
+			elif n == 2:
+				return "线索：检查衣服、试探食物。"
+			else:
+				return "二选一：人获取，还是机器自检？"
+		"station3":
+			if n <= 1:
+				return "缺了哪一步：检测还是回边？"
+			elif n == 2:
+				return "看食物温度侧和计算框。"
+			else:
+				return "二选一：先放检测，还是先改计算？"
+		_:
+			return "再看清题目在问什么。"
 
 
 func _nav_back(box: VBoxContainer) -> void:

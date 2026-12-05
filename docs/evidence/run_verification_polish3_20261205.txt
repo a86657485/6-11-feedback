@@ -1,0 +1,9 @@
+G6L11 polish after 3611645 (2026-12-05 Asia/Shanghai)
+Teacher dashboard visual chips; exam base/challenge UX; miss 三错 tips; replay; map MB-01; Win7 font fallbacks.
+L1 unittest: PASS (12)
+L2/L3 HTTP: classroomReady=false; redeem rejected; /reward-pending 200; /teacher 200; CSV 200
+static_audit: PASS
+L4 Web re-export: index.pck 7908920; index.wasm 39514754
+L5/L6: NOT run
+classroomReady=false — do NOT claim classroom usable
+Preview 8911 still listening (isolated) at handback time.
