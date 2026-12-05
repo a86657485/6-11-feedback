@@ -71,6 +71,9 @@ var exam_include_challenge: bool = false
 func _ready() -> void:
 	add_to_group("g6l11_ui")
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var th: Theme = load("res://ui/classroom_theme.tres")
+	if th:
+		theme = th
 	_build_shell()
 	GameState.state_changed.connect(_on_state)
 	GameState.hint_changed.connect(_refresh_hud)
@@ -347,24 +350,36 @@ func _replay_story() -> void:
 func _show_login() -> void:
 	screen = "login"
 	_clear_stage()
+	# 1280×720：整页可滚动，保证「进入课堂」与「名单外」不被裁切
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	scroll.offset_left = 40
+	scroll.offset_right = -40
+	scroll.offset_top = 24
+	scroll.offset_bottom = -24
+	stage.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(PRESET_CENTER)
-	box.custom_minimum_size = Vector2(520, 420)
-	stage.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.custom_minimum_size = Vector2(560, 0)
+	box.add_theme_constant_override("separation", 6)
+	scroll.add_child(box)
 	var h := Label.new()
 	h.text = "选班级，再选姓名登录"
+	h.add_theme_font_size_override("font_size", 22)
 	box.add_child(h)
 	var warn := Label.new()
 	warn.text = "尚未可上课。这里没有教师大屏入口。"
 	warn.modulate = Color(0.55, 0.35, 0.1)
 	box.add_child(warn)
 	var class_row := HBoxContainer.new()
+	class_row.add_theme_constant_override("separation", 6)
 	box.add_child(class_row)
 	for cid in CLASSES:
 		var b := Button.new()
 		b.text = cid
 		b.toggle_mode = true
 		b.button_pressed = (cid == selected_class)
+		b.custom_minimum_size = Vector2(64, 36)
 		b.pressed.connect(func(c=cid):
 			selected_class = c
 			ClassroomBridge.fetch_roster(c)
@@ -373,7 +388,9 @@ func _show_login() -> void:
 	if roster_cache.is_empty() or str(roster_cache.get("testMode", true)):
 		ClassroomBridge.fetch_roster(selected_class)
 	var list := ItemList.new()
-	list.custom_minimum_size = Vector2(500, 240)
+	# 收紧名单高度，为底部按钮留空
+	list.custom_minimum_size = Vector2(520, 160)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(list)
 	var students: Array = roster_cache.get("students", [])
 	var filtered: Array = []
@@ -385,8 +402,12 @@ func _show_login() -> void:
 		if i >= 0 and i < filtered.size():
 			selected_student = str(filtered[i].get("id"))
 	)
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 10)
+	box.add_child(btn_row)
 	var go := Button.new()
 	go.text = "进入课堂"
+	go.custom_minimum_size = Vector2(160, 40)
 	go.pressed.connect(func():
 		if selected_student == "":
 			_toast("请先选姓名")
@@ -398,15 +419,17 @@ func _show_login() -> void:
 		else:
 			_show_intro()
 	)
-	box.add_child(go)
+	btn_row.add_child(go)
 	var guest := Button.new()
 	guest.text = "名单外姓名（测试）"
+	guest.custom_minimum_size = Vector2(200, 40)
 	guest.pressed.connect(func():
 		ClassroomBridge.login(selected_class, "", "测试生", true)
 		await GameState.state_changed
 		_show_intro()
 	)
-	box.add_child(guest)
+	btn_row.add_child(guest)
+	_set_focus(go)
 
 
 func _show_intro() -> void:
