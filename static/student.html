@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>通过反馈知效果</title>
+  <style>
+    body { margin:0; background:#d9ebe8; color:#1d2a33; font-family:"Source Han Sans SC","Noto Sans SC",sans-serif; display:flex; min-height:100vh; align-items:center; justify-content:center; }
+    main { width:min(720px, 92vw); background:#fffaf1; border-radius:18px; padding:28px; box-shadow:0 12px 30px rgba(60,40,10,.12); }
+    h1 { margin:0 0 8px; }
+    p { line-height:1.6; }
+    .warn { color:#7a4a22; }
+  </style>
+  <script src="/static/classroom_bridge.js"></script>
+</head>
+<body>
+  <main>
+    <h1>六年级第11课《通过反馈知效果》</h1>
+    <p>本课学生端是 Godot 4 Web 应用。若你看到本页，说明当前环境还没有放上 HTML5 导出包。</p>
+    <p class="warn">本包尚未称为课堂可用。请使用隔离测试端口，不要打开课堂 8797／8809／8766。</p>
+    <p id="status">正在检查导出目录…</p>
+  </main>
+  <script>
+    fetch('/api/health').then(function(r){return r.json()}).then(function(j){
+      document.getElementById('status').textContent = '服务已启动（测试模式：' + (j.testMode ? '是' : '否') + '），课堂可用标记：否。';
+    }).catch(function(){
+      document.getElementById('status').textContent = '无法连接本课服务。';
+    });
+  </script>
+</body>
+</html>

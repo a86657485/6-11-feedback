@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第11课教师大屏 · 通过反馈知效果</title>
+  <link rel="stylesheet" href="/static/teacher.css">
+</head>
+<body>
+  <header>
+    <h1>六年级第11课《通过反馈知效果》教师大屏</h1>
+    <p class="note">免密码进入。本包尚未验收为课堂可用。缺考不作 0。达标线／法宝次数为推荐待审，非已批准。学生端不显示本入口，也不显示未完成人数。</p>
+    <div id="overview" class="overview"></div>
+  </header>
+  <section class="filters">
+    <label>班级 <select id="f-class"><option value="">全部</option><option>601</option><option>602</option><option>603</option><option>604</option><option>605</option><option>606</option></select></label>
+    <label>姓名 <input id="f-name" type="text" placeholder="筛选姓名"></label>
+    <label>成绩区间
+      <select id="f-score">
+        <option value="">全部</option>
+        <option value="pass">已达标（推荐≥13且目标半对）</option>
+        <option value="reward">奖励资格（推荐≥13）</option>
+        <option value="fail">已考未达标</option>
+        <option value="absent">未考／尚无证据</option>
+      </select>
+    </label>
+    <button type="button" id="reload">刷新</button>
+    <a id="csv" href="/api/teacher.csv">导出 CSV</a>
+  </section>
+  <table id="grid">
+    <thead>
+      <tr>
+        <th data-key="classId">班级</th>
+        <th data-key="displayName">姓名</th>
+        <th data-key="s1">S1</th>
+        <th data-key="s2">S2</th>
+        <th data-key="s3">S3</th>
+        <th data-key="baseSort">基础分</th>
+        <th data-key="challengeSort">挑战分</th>
+        <th data-key="knowledgePassed">知识达标</th>
+        <th data-key="rewardEligible">奖励资格</th>
+        <th data-key="hintUsed">法宝已用</th>
+        <th data-key="latestAt">最近完卷</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <script src="/static/teacher.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+body{margin:0;font-family:"Source Han Sans SC","Noto Sans SC",sans-serif;background:#f4f7f6;color:#1d2a33}
+header{padding:16px 20px;background:#1f6f6a;color:#fff}
+header h1{margin:0 0 6px;font-size:20px}
+.note{margin:0;opacity:.92;font-size:13px}
+.overview{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.pill{background:rgba(255,255,255,.14);border-radius:12px;padding:10px 12px;min-width:160px}
+.pill b{display:block;margin:4px 0}
+.filters{padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:#fff;border-bottom:1px solid #d7e2df}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{padding:8px 10px;border-bottom:1px solid #e5eeeb;text-align:left;font-size:13px}
+th{cursor:pointer;background:#eef6f4;position:sticky;top:0}
+tr.miss{opacity:.72}
+td.absent{color:#8a5a2b;font-weight:600}
+a#csv{color:#1f6f6a}
