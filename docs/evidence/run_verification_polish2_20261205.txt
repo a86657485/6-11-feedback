@@ -1,0 +1,10 @@
+G6L11 polish round after 4cf3e0b (2026-12-05 Asia/Shanghai)
+HEAD will be this commit after push.
+L1 unittest: PASS (12)
+L2 HTTP: PASS (health classroomReady=false; redeem rejected; reward-pending 200)
+L3 refresh fields: covered in HttpTests.test_login_stations_exam_refresh_fields
+static_audit: PASS
+L4 export: Web re-exported; index.pck ~7.91MB (was 7907128 @4cf3e0b)
+L5 browser GUI: NOT run (loopback GUI ban)
+L6 Win7 lab: NOT run
+classroomReady=false — do NOT claim classroom usable

@@ -281,13 +281,13 @@ def hint_text(station: str, misses: int, verify_state: str) -> str:
         ],
         "station2": [
             "先问：谁在看结果？是人，还是机器自己？",
-            "高亮线索：检查衣服、试探食物——都是人在获取。",
+            "缩小范围：检查衣服、试探食物——人在获取。",
             "二选一：人获取反馈，还是机器自己检测？",
         ],
         "station3": [
             "主证据在微波炉图，不要改成直饮水图。",
             "缺的是：检测块，以及把结果送回比较的回边。",
-            "计算要改成：检测到的数据与希望温度比较，再生成指令。",
+            "改成：检测数据与希望温度比较，再出指令。",
         ],
         "exam": [
             "先看清题目问的是「谁在获取反馈」。",
@@ -321,12 +321,12 @@ def public_station_bootstrap() -> dict:
                 {"id": "drink_temp", "text": "直饮水温度（错误顶替）"},
             ],
             "outputOptions": [
-                {"id": "heat_or_not", "text": "微波炉加热或不加热 → 食物温度"},
+                {"id": "heat_or_not", "text": "加热或不加热 → 食物温度"},
                 {"id": "beep_only", "text": "只发出提示音"},
             ],
             "computeOptions": [
                 {"id": "compare_then_command", "text": "检测数据与期望值比较，再生成指令"},
-                {"id": "time_only", "text": "按选定的加热挡位和加热时间，生成指令"},
+                {"id": "time_only", "text": "仍按挡位和加热时间生成指令"},
                 {"id": "replace_setpoint", "text": "只用检测数据，删掉设定期望值"},
             ],
             "twoProcessOptions": [

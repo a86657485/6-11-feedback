@@ -56,6 +56,10 @@ var s3_sim_played: bool = false
 var s3_edge_played: bool = false
 var s3_setpoint: int = 60
 var s3_step: int = 0  # 0输入 1输出 2检测 3回边 4计算 5交初稿
+var s1_step: int = 0
+var s2_step: int = 0
+var _idle_sec: float = 0.0
+var _learn_first: bool = true
 
 # Exam
 var exam_questions: Array = []
@@ -163,6 +167,34 @@ func _clear_stage() -> void:
 
 func _toast(msg: String) -> void:
 	toast.text = msg
+	_idle_sec = 0.0
+
+
+func _process(delta: float) -> void:
+	# 约20秒停顿：加强当前导航提示，不泄答案
+	if screen in ["login", ""]:
+		return
+	_idle_sec += delta
+	if _idle_sec >= 20.0:
+		_idle_sec = 0.0
+		_nav_nudge()
+
+
+func _nav_nudge() -> void:
+	match screen:
+		"station1":
+			_toast("选：你是怎么知道结果的。")
+		"station2":
+			_toast("先分清：谁在看效果。")
+		"station3":
+			_toast(_s3_step_tip())
+		"intro":
+			_toast("一页一问，点下一页继续。")
+		"exam":
+			_toast("先看清题目在问什么。")
+		_:
+			pass
+
 
 
 func _refresh_hud() -> void:
@@ -227,10 +259,28 @@ func _undo() -> void:
 
 
 func _reset_current() -> void:
-	if screen in STATIONS:
+	if screen not in STATIONS:
+		return
+	var dlg := ConfirmationDialog.new()
+	dlg.title = "重做本关"
+	dlg.dialog_text = "清掉本关进度，其他站保留。不扣分。"
+	dlg.ok_button_text = "重做"
+	dlg.cancel_button_text = "取消"
+	add_child(dlg)
+	dlg.confirmed.connect(func():
+		if screen == "station1":
+			s1_table.clear(); s1_campus_id = ""; s1_campus_proc = ""; s1_campus_fb = ""; s1_learn_done = false; s1_step = 0
+		elif screen == "station2":
+			s2_q1 = ""; s2_q2 = ""; s2_q3 = ""; s2_q4d = ""; s2_q4i = ""; s2_learn_done = false; s2_step = 0; s2_observe_played = false
+		elif screen == "station3":
+			s3_input = ""; s3_output = ""; s3_detect = false; s3_edge = false; s3_compute = ""; s3_replaced = false; s3_two.clear(); s3_learn_done = false; s3_submitted_once = false; s3_step = 0
 		ClassroomBridge.reset_station(screen)
-		_toast("本关进度已清，可重做")
+		_toast("本关已清空，可重做")
 		_open_station(screen)
+		dlg.queue_free()
+	)
+	dlg.canceled.connect(func(): dlg.queue_free())
+	dlg.popup_centered()
 
 
 func _replay_story() -> void:
@@ -393,48 +443,83 @@ func _show_map() -> void:
 	_clear_stage()
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(PRESET_CENTER)
-	box.custom_minimum_size = Vector2(700, 480)
+	box.custom_minimum_size = Vector2(720, 520)
+	box.add_theme_constant_override("separation", 10)
 	stage.add_child(box)
 	var h := Label.new()
-	h.text = "%s｜校园直饮水与热餐点「刚好能用」" % GameState.display_name
+	h.text = "%s｜刚好能用升级行动" % GameState.display_name
 	box.add_child(h)
 	var tip := Label.new()
-	tip.text = "上一站核验后，才能进下一站。"
+	tip.text = _map_branch_tip()
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(tip)
-	_add_station_btn(box, "station1", "S1 直饮台／休息座（日常事件反馈）", true)
+	_add_station_btn(box, "station1", "S1 日常事件反馈", true)
 	var s1ok := GameState.station_verified("station1")
-	_add_station_btn(box, "station2", "S2 值日室（人替设备看效果）", s1ok)
+	_add_station_btn(box, "station2", "S2 人替设备看效果", s1ok)
 	var s2ok := GameState.station_verified("station2")
-	_add_station_btn(box, "station3", "S3 作图板（微波炉含反馈图）", s2ok)
+	_add_station_btn(box, "station3", "S3 微波炉含反馈图", s2ok)
 	var exam_btn := Button.new()
-	exam_btn.text = "考核席" if GameState.exam_unlocked else "考核席（三站完成后自动开考）"
+	if GameState.exam_unlocked:
+		exam_btn.text = "去考核席"
+	else:
+		exam_btn.text = "考核席（三站核验后开考）"
 	exam_btn.disabled = not GameState.exam_unlocked
 	exam_btn.pressed.connect(func():
 		exam_include_challenge = false
 		ClassroomBridge.exam_paper(false)
 	)
 	box.add_child(exam_btn)
+	if GameState.exam_unlocked:
+		_set_focus(exam_btn)
 	var redeem := Button.new()
-	redeem.text = "奖励待对齐（非已批准）"
+	redeem.text = "奖励待确认（兑换关闭）"
 	redeem.pressed.connect(func():
 		ClassroomBridge.redeem("shell-pending")
-		_toast("须内嵌检测—比较—回边，未对齐不能兑")
+		_toast("兑换关闭。待确认检测—比较—回边壳。")
+		if OS.has_feature("web") and JavaScriptBridge.has_method("eval"):
+			JavaScriptBridge.eval("window.location.href='/reward-pending';", true)
 	)
 	box.add_child(redeem)
+
+
+func _map_branch_tip() -> String:
+	# 解锁核验态分支：已完成前置未核验 → 不指重做前置
+	for sid in STATIONS:
+		if GameState.station_passed(sid) and not GameState.station_verified(sid):
+			return "这一站做完了，去提交／核验就好。"
+	if not GameState.station_verified("station1"):
+		return "先去直饮台，从表里找「看结果」。"
+	if not GameState.station_verified("station2"):
+		return "可以去值日室了。"
+	if not GameState.station_verified("station3"):
+		return "可以去作图板了。"
+	if GameState.exam_unlocked:
+		return "三处查完，来答题。"
+	return "上一站核验后，才能进下一站。"
 
 
 func _add_station_btn(box: VBoxContainer, id: String, label: String, unlocked: bool) -> void:
 	var b := Button.new()
 	var status := ""
+	var branch := "unlocked"
 	if GameState.station_passed(id) and GameState.station_verified(id):
 		status = "（已完成）"
 	elif GameState.station_passed(id) and not GameState.station_verified(id):
-		status = "（已做完，待核验——不必重做前置）"
+		status = "（待核验，不必重做）"
+		branch = "done_unverified"
 	elif not unlocked:
 		status = "（先完成上一处）"
+		branch = "locked"
 	b.text = label + status
-	b.disabled = not unlocked
-	b.pressed.connect(func(): _open_station(id))
+	b.disabled = false  # 允许点锁定钮，只给分支话术，不进站
+	b.pressed.connect(func():
+		if branch == "locked":
+			_toast("先把上一处核验完成，再来这里。")
+			return
+		if branch == "done_unverified":
+			_toast("已做完，去提交／核验就好。")
+		_open_station(id)
+	)
 	box.add_child(b)
 	if unlocked and not GameState.station_verified(id):
 		_set_focus(b)
@@ -481,9 +566,18 @@ func _three_q(station: String) -> VBoxContainer:
 
 func _show_learn(station: String, on_done: Callable) -> void:
 	var cfg: Dictionary = GameState.config.get("stations", {}).get("firstLearn", {}).get(station, {})
+	var already := false
+	match station:
+		"station1":
+			already = s1_learn_done
+		"station2":
+			already = s2_learn_done
+		"station3":
+			already = s3_learn_done
 	var p := PanelContainer.new()
+	p.name = "LearnCard"
 	p.set_anchors_and_offsets_preset(PRESET_CENTER)
-	p.custom_minimum_size = Vector2(760, 480)
+	p.custom_minimum_size = Vector2(820, 560)
 	stage.add_child(p)
 	var v := VBoxContainer.new()
 	p.add_child(v)
@@ -496,11 +590,23 @@ func _show_learn(station: String, on_done: Callable) -> void:
 	var close := Button.new()
 	close.text = "× 关闭"
 	close.custom_minimum_size = Vector2(96, 40)
+	# 首次：须点「开始探究」；回看：首帧起可关
+	close.disabled = not already
 	top.add_child(close)
 	var tip := Label.new()
-	tip.text = "先看懂再动手。可随时关掉。"
+	tip.text = "回看可随时关。" if already else "先看懂再动手。"
 	tip.modulate = Color(0.35, 0.45, 0.4)
 	v.add_child(tip)
+	var asset := str(cfg.get("asset", ""))
+	if asset != "":
+		var tex := _tex("res://assets/" + asset)
+		if tex:
+			var tr := TextureRect.new()
+			tr.texture = tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tr.custom_minimum_size = Vector2(760, 240)
+			v.add_child(tr)
 	for line in cfg.get("lines", []):
 		var l := Label.new()
 		l.text = str(line)
@@ -515,21 +621,26 @@ func _show_learn(station: String, on_done: Callable) -> void:
 		p.queue_free()
 		on_done.call()
 	)
-	_set_focus(start)
+	_set_focus(start if not already else close)
 
 
 # ---------- S1 ----------
 func _show_s1() -> void:
 	screen = "station1"
 	_clear_stage()
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	stage.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	box.offset_left = 24
-	box.offset_right = -24
-	box.offset_top = 8
-	box.offset_bottom = -8
-	stage.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.custom_minimum_size = Vector2(1200, 0)
+	box.add_theme_constant_override("separation", 8)
+	scroll.add_child(box)
 	box.add_child(_three_q("station1"))
+	var task1 := Label.new()
+	task1.text = "选：你是怎么知道结果的。"
+	task1.add_theme_font_size_override("font_size", 20)
+	box.add_child(task1)
 	if not s1_learn_done:
 		var learn := Button.new()
 		learn.text = "打开先学卡"
@@ -629,12 +740,19 @@ func _show_s1() -> void:
 func _show_s2() -> void:
 	screen = "station2"
 	_clear_stage()
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	stage.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	box.offset_left = 24
-	box.offset_right = -24
-	stage.add_child(box)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.custom_minimum_size = Vector2(1200, 0)
+	box.add_theme_constant_override("separation", 8)
+	scroll.add_child(box)
 	box.add_child(_three_q("station2"))
+	var task2 := Label.new()
+	task2.text = "分清：谁在看效果。"
+	task2.add_theme_font_size_override("font_size", 20)
+	box.add_child(task2)
 	var bg := _tex("res://assets/placeholders/S2-01.png")
 	if bg:
 		var tr := TextureRect.new()
@@ -700,15 +818,22 @@ func _add_choice_row(box: VBoxContainer, title: String, options: Array, field: S
 	lab.text = title
 	box.add_child(lab)
 	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
+	var current := str(get(field))
 	for o in options:
 		var b := Button.new()
+		var oid := str(o.get("id"))
 		b.text = str(o.get("text"))
-		# 未作答零高亮：不给单个选项加特殊样式
-		b.pressed.connect(func(oid=str(o.get("id")), f=field):
+		# 未作答零高亮；仅已选项弱回显
+		if current != "" and oid == current:
+			b.text = "✓ " + b.text
+			b.modulate = Color(0.85, 1.0, 0.9)
+		b.pressed.connect(func(sel=oid, f=field):
 			GameState.push_undo({"kind": "s2_q", "field": f})
-			set(f, oid)
+			set(f, sel)
 			_toast("已选择")
+			_show_s2()
 		)
 		row.add_child(b)
 
@@ -747,7 +872,7 @@ func _show_s3() -> void:
 		tr.custom_minimum_size = Vector2(1100, 220)
 		board_v.add_child(tr)
 	var cap := Label.new()
-	cap.text = "底图＝教材无反馈图（S3-01）。K／L 视频另点播，不共用此底。"
+	cap.text = "底＝S3-01 无反馈图。K／L 另点播，不共用。"
 	cap.modulate = Color(0.4, 0.4, 0.4)
 	board_v.add_child(cap)
 
@@ -861,6 +986,10 @@ func _show_s3() -> void:
 		var after := Label.new()
 		after.text = "初稿已交。可对照，也可改完再核验。"
 		box.add_child(after)
+		var kl := Label.new()
+		kl.text = "K＝回边说明；L＝运行示意。不共用底。"
+		kl.modulate = Color(0.35, 0.4, 0.45)
+		box.add_child(kl)
 		var edge_v := Button.new()
 		edge_v.text = "点播回边说明（K）"
 		edge_v.pressed.connect(func():
@@ -876,6 +1005,10 @@ func _show_s3() -> void:
 			tr2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr2.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			box.add_child(tr2)
+			var phcap := Label.new()
+			phcap.text = "S3-02 占位；非 S3-01，不当 L 底。"
+			phcap.modulate = Color(0.45, 0.45, 0.45)
+			box.add_child(phcap)
 		var bound := Label.new()
 		bound.text = "科学边界：有反馈≠一次永远完美。不说「闭环」。"
 		bound.modulate = Color(0.45, 0.25, 0.1)
@@ -896,7 +1029,7 @@ func _show_s3() -> void:
 			box.add_child(cb)
 		# 布置 vs 运行分离
 		var arrange := Label.new()
-		arrange.text = "先布置期望温度（不生成记录）"
+		arrange.text = "①布置期望温度（只改设定，不生成记录）"
 		box.add_child(arrange)
 		var sim_row := HBoxContainer.new()
 		box.add_child(sim_row)
@@ -913,8 +1046,11 @@ func _show_s3() -> void:
 			lab.text = "期望 %d℃" % s3_setpoint
 		)
 		sim_row.add_child(slider)
+		var run_lab := Label.new()
+		run_lab.text = "②再运行（点播 L；看完≠过关）"
+		box.add_child(run_lab)
 		var run := Button.new()
-		run.text = "运行这一组（看完≠过关）"
+		run.text = "运行这一组（点播 L）"
 		run.pressed.connect(func():
 			s3_sim_played = true
 			_play_video_key("L")
@@ -959,7 +1095,7 @@ func _s3_diagram_panel() -> PanelContainer:
 	var root := VBoxContainer.new()
 	panel.add_child(root)
 	var title := Label.new()
-	title.text = "作图画布（布置中｜提交后才对照）"
+	title.text = "作图画布（布置中；提交后对照）"
 	root.add_child(title)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
@@ -979,6 +1115,10 @@ func _s3_diagram_panel() -> PanelContainer:
 	keep.text = "期望值仍保留" if not s3_replaced and s3_compute != "replace_setpoint" else "⚠ 不要删掉期望值"
 	keep.modulate = Color(0.2, 0.5, 0.35) if not (s3_replaced or s3_compute == "replace_setpoint") else Color(0.7, 0.2, 0.1)
 	root.add_child(keep)
+	var loop := Label.new()
+	loop.text = "回边：输出→检测→送回比较。非直饮水。"
+	loop.modulate = Color(0.25, 0.4, 0.45)
+	root.add_child(loop)
 	return panel
 
 
@@ -1040,22 +1180,34 @@ func _s3_option_row(box: VBoxContainer, title: String, options: Array, which: St
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	box.add_child(row)
+	var current := ""
+	match which:
+		"input":
+			current = s3_input
+		"output":
+			current = s3_output
+		"compute":
+			current = s3_compute
 	for o in options:
 		var b := Button.new()
+		var oid := str(o.get("id"))
 		b.text = str(o.get("text"))
-		# 未作答零高亮：不给单个选项加发光样式
-		b.pressed.connect(func(oid=str(o.get("id"))):
+		# 未作答零高亮；仅已选项用弱标记回显
+		if current != "" and oid == current:
+			b.text = "✓ " + b.text
+			b.modulate = Color(0.85, 1.0, 0.9)
+		b.pressed.connect(func(sel=oid):
 			match which:
 				"input":
 					GameState.push_undo({"kind": "s3_field", "field": "s3_input", "prev": s3_input})
-					s3_input = oid
+					s3_input = sel
 				"output":
 					GameState.push_undo({"kind": "s3_field", "field": "s3_output", "prev": s3_output})
-					s3_output = oid
+					s3_output = sel
 				"compute":
 					GameState.push_undo({"kind": "s3_field", "field": "s3_compute", "prev": s3_compute})
-					s3_compute = oid
-					s3_replaced = (oid == "replace_setpoint")
+					s3_compute = sel
+					s3_replaced = (sel == "replace_setpoint")
 			_toast("已选，可点下一步")
 			_show_s3()
 		)
@@ -1322,7 +1474,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("undo_step"):
 		_undo()
 	if event.is_action_pressed("ui_cancel"):
-		# close overlays
+		# close overlays / 回看剧情与先学卡
 		if video_panel.visible:
 			video_player.stop()
 			video_panel.visible = false
+		for n in stage.get_children():
+			if str(n.name) == "Replay":
+				n.queue_free()
+			elif str(n.name) == "LearnCard":
+				var can := false
+				if screen == "station1":
+					can = s1_learn_done
+				elif screen == "station2":
+					can = s2_learn_done
+				elif screen == "station3":
+					can = s3_learn_done
+				if can:
+					n.queue_free()
