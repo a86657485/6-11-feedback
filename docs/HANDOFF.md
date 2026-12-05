@@ -1,7 +1,7 @@
 # G6L11 handoff notes
 
 - Branch: `feat/g6l11-godot-web-initial` → PR https://github.com/a86657485/6-11-feedback/pull/1
-- **HEAD:** see `git rev-parse HEAD` after push (fix cycle after `a5a6f2c`; login-loop + expanded CJK).
+- **HEAD:**  (fix cycle after ).
 - **`classroomReady=false`**. Do **not** claim classroom-ready / 课堂可用.
 - **L5：** 第二轮共享电脑走查因（1）登录页 `on_roster`→`_show_login`＋`testMode` 重拉形成 roster 请求死循环、（2）CJK 子集缺「员／甲／乙」等名单字而卡住。本轮已修这两项并重导；**尚未重走 L5**。**未做 L6**。
 - **登录循环打断：** `fetch_roster` 仅当 cache 空或 `roster_class_cached != selected_class`；`on_roster` 只更新 cache，若已非 login 屏则返回，仍在 login 则 `_fill_login_roster_list()` 刷新名单控件（不整页拆掉重建）。班级按钮换班才 fetch。
