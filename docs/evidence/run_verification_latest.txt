@@ -1,6 +1,36 @@
 G6L11 verification (L1 logic + L2 HTTP + L3 refresh fields + static audit)
 classroomReady=false; L5 GUI and L6 Win7 NOT run
 ==== unittest ====
+test_sha256 (test_bank_and_http.AssetHashTests.test_sha256) ... ok
+test_counts_and_ids (test_bank_and_http.BankTests.test_counts_and_ids) ... ok
+test_grade_known_answers (test_bank_and_http.BankTests.test_grade_known_answers) ... ok
+test_public_hides_goal_and_answers (test_bank_and_http.BankTests.test_public_hides_goal_and_answers) ... ok
+test_forbidden_ports (test_bank_and_http.HttpTests.test_forbidden_ports) ... ok
+test_formal_roster_counts_if_present (test_bank_and_http.HttpTests.test_formal_roster_counts_if_present) ... ok
+test_health_and_teacher (test_bank_and_http.HttpTests.test_health_and_teacher) ... [2026-12-05T13:45:43+08:00] "GET /api/health HTTP/1.1" 200 -
+[2026-12-05T13:45:43+08:00] "GET /api/teacher HTTP/1.1" 200 -
+ok
+test_login_stations_exam_refresh_fields (test_bank_and_http.HttpTests.test_login_stations_exam_refresh_fields) ... [2026-12-05T13:45:43+08:00] "POST /api/login HTTP/1.1" 200 -
+[2026-12-05T13:45:43+08:00] "POST /api/intro HTTP/1.1" 200 -
+[2026-12-05T13:45:43+08:00] "POST /api/station HTTP/1.1" 200 -
+[2026-12-05T13:45:43+08:00] "GET /api/state HTTP/1.1" 200 -
+[2026-12-05T13:45:43+08:00] "POST /api/station HTTP/1.1" 200 -
+[2026-12-05T13:45:43+08:00] "POST /api/station HTTP/1.1" 200 -
+[2026-12-05T13:45:43+08:00] "GET /api/exam?challenge=1 HTTP/1.1" 200 -
+[2026-12-05T13:45:43+08:00] "POST /api/exam/submit HTTP/1.1" 200 -
+[2026-12-05T13:45:43+08:00] "GET /api/state HTTP/1.1" 200 -
+[2026-12-05T13:45:43+08:00] "POST /api/redeem HTTP/1.1" 200 -
+[2026-12-05T13:45:43+08:00] "GET /api/teacher.csv HTTP/1.1" 200 -
+ok
+test_s1_pass (test_bank_and_http.StationTests.test_s1_pass) ... ok
+test_s2_pass (test_bank_and_http.StationTests.test_s2_pass) ... ok
+test_s3_pass (test_bank_and_http.StationTests.test_s3_pass) ... ok
+test_s3_rejects_drink (test_bank_and_http.StationTests.test_s3_rejects_drink) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.721s
+
+OK
 ==== static_audit ====
 static_audit PASS
 ==== export sizes (if present) ====
