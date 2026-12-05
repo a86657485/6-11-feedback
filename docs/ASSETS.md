@@ -45,7 +45,8 @@ CHAR-player 为四向精灵表，运行时按帧裁切，禁止整表当场景�
 
 | 文件 | 大小 | sha256 | 说明 |
 | --- | --- | --- | --- |
-| `godot/assets/ui/fonts/NotoSansCJKsc-UI.otf` | 351200 | `07a24bcc082f15c5f5989b572e570f33e39aeb9229620f9b4e6b4b47a752caea` | Noto Sans CJK SC Regular **子集**（SIL OFL 1.1）；源 `/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc` face 2 |
+| `godot/assets/ui/fonts/NotoSansCJKsc-UI.otf` | 2335348 | `6a673f2e546badf720cd5b6af1292c464df290f56d8ff79e390f9013b7d272d5` | Noto Sans CJK SC Regular **子集**（SIL OFL 1.1）；约 3916 码位／8768 glyphs；源 `/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc` face 2 |
 | `godot/assets/ui/fonts/OFL-NotoSansCJK.txt` | — | — | 许可说明 |
+| 重建脚本 | — | — | `scripts/build_cjk_subset.py`（扫 godot 脚本／stations／题库学生端字符串＋测试名「体验员甲／乙」等；常用字表 `scripts/charset/rime_essay_top.txt` 约 3500 字作课堂姓名兜底；**不**扫 `private/roster.json`；**不**打进全量 TTC） |
 
-项目默认 Theme：`godot/ui/classroom_theme.tres`。HTML 壳仍保留 YaHei／SimHei（只影响壳，不进画布）。
+覆盖说明：含应用学生向文案与常用规范汉字一级近似表；生僻字仍可能缺。项目默认 Theme：`godot/ui/classroom_theme.tres`。HTML 壳仍保留 YaHei／SimHei（只影响壳，不进画布）。

@@ -18,6 +18,9 @@ var reset_btn: Button
 
 var screen: String = "login"
 var roster_cache: Dictionary = {}
+var roster_class_cached: String = ""
+var _login_list: ItemList
+var _login_filtered: Array = []
 var selected_class: String = "601"
 var selected_student: String = ""
 var intro_page: int = 0
@@ -219,7 +222,21 @@ func on_config(data: Dictionary) -> void:
 
 func on_roster(data: Dictionary) -> void:
 	roster_cache = data
-	_show_login()
+	# Remember which class this payload was for (students share classId; empty => all)
+	var seen := ""
+	for s in data.get("students", []):
+		var cid := str(s.get("classId", ""))
+		if cid != "":
+			seen = cid
+			break
+	if seen != "":
+		roster_class_cached = seen
+	elif selected_class != "":
+		roster_class_cached = selected_class
+	# Never rebuild login (or pull user back) once left login; only refresh list widgets
+	if screen != "login":
+		return
+	_fill_login_roster_list()
 
 
 func on_exam_paper(data: Dictionary) -> void:
@@ -347,6 +364,28 @@ func _replay_story() -> void:
 	_set_focus(close)
 
 
+
+func _roster_needs_fetch(class_id: String) -> bool:
+	if roster_cache.is_empty():
+		return true
+	if roster_class_cached == "":
+		return true
+	return roster_class_cached != class_id
+
+
+func _fill_login_roster_list() -> void:
+	if _login_list == null or not is_instance_valid(_login_list):
+		return
+	_login_list.clear()
+	_login_filtered.clear()
+	selected_student = ""
+	var students: Array = roster_cache.get("students", [])
+	for s in students:
+		if str(s.get("classId")) == selected_class:
+			_login_filtered.append(s)
+			_login_list.add_item(str(s.get("name")))
+
+
 func _show_login() -> void:
 	screen = "login"
 	_clear_stage()
@@ -381,27 +420,30 @@ func _show_login() -> void:
 		b.button_pressed = (cid == selected_class)
 		b.custom_minimum_size = Vector2(64, 36)
 		b.pressed.connect(func(c=cid):
+			if selected_class == c and not _roster_needs_fetch(c):
+				return
 			selected_class = c
-			ClassroomBridge.fetch_roster(c)
+			selected_student = ""
+			if _roster_needs_fetch(c):
+				ClassroomBridge.fetch_roster(c)
+			else:
+				_fill_login_roster_list()
 		)
 		class_row.add_child(b)
-	if roster_cache.is_empty() or str(roster_cache.get("testMode", true)):
+	# 仅当缓存空或不是当前班时才拉名单；勿用 testMode 当重拉条件（会与 on_roster→重建形成死循环）
+	if _roster_needs_fetch(selected_class):
 		ClassroomBridge.fetch_roster(selected_class)
 	var list := ItemList.new()
 	# 收紧名单高度，为底部按钮留空
 	list.custom_minimum_size = Vector2(520, 160)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(list)
-	var students: Array = roster_cache.get("students", [])
-	var filtered: Array = []
-	for s in students:
-		if str(s.get("classId")) == selected_class:
-			filtered.append(s)
-			list.add_item(str(s.get("name")))
+	_login_list = list
 	list.item_selected.connect(func(i):
-		if i >= 0 and i < filtered.size():
-			selected_student = str(filtered[i].get("id"))
+		if i >= 0 and i < _login_filtered.size():
+			selected_student = str(_login_filtered[i].get("id"))
 	)
+	_fill_login_roster_list()
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 10)
 	box.add_child(btn_row)
