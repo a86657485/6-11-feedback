@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>奖励待确认 · 兑换关闭</title>
+  <style>
+    body{margin:0;font-family:"Microsoft YaHei","SimHei","Source Han Sans SC","Noto Sans SC",sans-serif;background:#e8f2ef;color:#1d2a33}
+    main{max-width:820px;margin:28px auto;padding:24px;background:#fff;border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.06)}
+    h1{font-size:20px;margin:0 0 6px}
+    .badge{display:inline-block;background:#7a4a22;color:#fff;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700}
+    .warn{color:#7a4a22;font-weight:600;line-height:1.5}
+    .grid{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+    .card{flex:1 1 200px;border:1px solid #d7e6e2;border-radius:12px;padding:12px;background:#f7fbfa}
+    .card b{display:block;margin-bottom:6px}
+    .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+    .box{border:2px solid #1f6f6a;border-radius:10px;padding:10px 12px;min-width:110px;text-align:center;background:#eef8f6}
+    .arrow{font-weight:700;color:#1f6f6a}
+    .muted{color:#5a6a66;font-size:13px;line-height:1.5}
+    code{background:#f0f4f3;padding:1px 6px;border-radius:4px}
+    button.disabled{opacity:.55;cursor:not-allowed;padding:10px 14px;border-radius:10px;border:1px solid #ccc;background:#eee}
+  </style>
+</head>
+<body>
+  <main>
+    <span class="badge">待确认／兑换关闭 · 非已批准</span>
+    <h1>奖励壳预览说明（不可兑换）</h1>
+    <p class="warn">本课奖励必须内嵌「检测—比较—回边」。许可已核为 MIT；轻壳首选 Keep the Heat 已告知老师，未拍板前兑换关闭。本页不是可玩奖励关，也不能当课堂可用。</p>
+
+    <h2 style="font-size:16px;margin:18px 0 8px">拟嵌概念示意（微波炉／热餐）</h2>
+    <div class="flow">
+      <div class="box">检测<br><span class="muted">读出温度</span></div>
+      <div class="arrow">→</div>
+      <div class="box">比较<br><span class="muted">对照期望值</span></div>
+      <div class="arrow">→</div>
+      <div class="box">回边<br><span class="muted">送回再调</span></div>
+    </div>
+    <p class="muted">学生文案不出现「闭环」。禁止无传感器跑完预设的开环玩法。</p>
+
+    <h2 style="font-size:16px;margin:18px 0 8px">候选（许可已核，待老师确认）</h2>
+    <div class="grid">
+      <div class="card">
+        <b>首选 · Keep the Heat</b>
+        MIT · <code>f690f9c7c8331ce6ae0fa374313a46265cae8bf7</code><br>
+        轻量静态。拟加：传感器读数、期望区、比较灯、回边示意后再开兑换。
+      </div>
+      <div class="card">
+        <b>备选 · PID Demo</b>
+        MIT · <code>2aae3b98d5f94d391523c2c5e527045cabb23a53</code><br>
+        概念最贴；须删 Bode／工程词，改成微波炉白话。
+      </div>
+      <div class="card">
+        <b>不建议周一硬接 · TCLab Sim</b>
+        MIT · 构建重，Win7 风险高。
+      </div>
+    </div>
+    <p class="muted">禁止默认第8课迷宫、第10课开环壳。细则见仓库 <code>docs/REWARD_CANDIDATES.md</code>。</p>
+    <p><button class="disabled" type="button" disabled>兑换（已关闭）</button></p>
+    <p><a href="/">回学生端</a></p>
+  </main>
+</body>
+</html>

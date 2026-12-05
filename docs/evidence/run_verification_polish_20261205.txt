@@ -1,0 +1,23 @@
+G6L11 polish verification 2026-12-05 Asia/Shanghai
+L1-L3+static: unittest 12/12 + static_audit PASS
+L5 GUI: not run; L6 Win7: not run; classroomReady=false
+[2026-12-05T13:34:10+08:00] "GET /api/health HTTP/1.1" 200 -
+[2026-12-05T13:34:10+08:00] "GET /api/teacher HTTP/1.1" 200 -
+[2026-12-05T13:34:10+08:00] "POST /api/login HTTP/1.1" 200 -
+[2026-12-05T13:34:10+08:00] "POST /api/intro HTTP/1.1" 200 -
+[2026-12-05T13:34:10+08:00] "POST /api/station HTTP/1.1" 200 -
+[2026-12-05T13:34:10+08:00] "GET /api/state HTTP/1.1" 200 -
+[2026-12-05T13:34:10+08:00] "POST /api/station HTTP/1.1" 200 -
+[2026-12-05T13:34:10+08:00] "POST /api/station HTTP/1.1" 200 -
+[2026-12-05T13:34:10+08:00] "GET /api/exam?challenge=1 HTTP/1.1" 200 -
+[2026-12-05T13:34:10+08:00] "POST /api/exam/submit HTTP/1.1" 200 -
+[2026-12-05T13:34:10+08:00] "GET /api/state HTTP/1.1" 200 -
+[2026-12-05T13:34:10+08:00] "POST /api/redeem HTTP/1.1" 200 -
+[2026-12-05T13:34:10+08:00] "GET /api/teacher.csv HTTP/1.1" 200 -
+----------------------------------------------------------------------
+Ran 12 tests in 0.742s
+
+OK
+static_audit PASS
+-rw-r--r-- 1 box box  7907128 Dec  5 13:33 godot/export/web/index.pck
+-rw-r--r-- 1 box box 39514754 Dec  5 13:33 godot/export/web/index.wasm

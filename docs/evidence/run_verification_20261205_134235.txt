@@ -1,0 +1,21 @@
+G6L11 verification (L1 logic + L2 HTTP + L3 refresh fields + static audit)
+classroomReady=false; L5 GUI and L6 Win7 NOT run
+==== unittest ====
+==== static_audit ====
+static_audit PASS
+==== export sizes (if present) ====
+total 46664
+drwxr-xr-x 2 box box     4096 Dec  5 13:42 .
+drwxr-xr-x 3 box box     4096 Dec  5 13:24 ..
+-rw-r--r-- 1 box box     3304 Dec  5 13:42 index.apple-touch-icon.png
+-rw-r--r-- 1 box box      981 Dec  5 13:28 index.apple-touch-icon.png.import
+-rw-r--r-- 1 box box     2973 Dec  5 13:42 index.audio.position.worklet.js
+-rw-r--r-- 1 box box     7298 Dec  5 13:42 index.audio.worklet.js
+-rw-r--r-- 1 box box     5504 Dec  5 13:42 index.html
+-rw-r--r-- 1 box box     1637 Dec  5 13:42 index.icon.png
+-rw-r--r-- 1 box box      945 Dec  5 13:28 index.icon.png.import
+-rw-r--r-- 1 box box   279815 Dec  5 13:42 index.js
+-rw-r--r-- 1 box box  7908920 Dec  5 13:42 index.pck
+-rw-r--r-- 1 box box    21443 Dec  5 13:42 index.png
+-rw-r--r-- 1 box box      930 Dec  5 13:28 index.png.import
+-rw-r--r-- 1 box box 39514754 Dec  5 13:42 index.wasm

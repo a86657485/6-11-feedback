@@ -1,0 +1,253 @@
+import json
+import os
+import socket
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+import bank
+from roster_loader import load_formal
+from server import Application, FORBIDDEN_PORTS, bind_port, make_server
+from store import CLASS_COUNTS
+from stations import evaluate
+
+
+def free_port():
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    p = s.getsockname()[1]
+    s.close()
+    if p in FORBIDDEN_PORTS:
+        return free_port()
+    return p
+
+
+class BankTests(unittest.TestCase):
+    def test_counts_and_ids(self):
+        self.assertEqual(len(bank.BASE_IDS), 16)
+        self.assertEqual(len(bank.CHALLENGE_IDS), 4)
+        self.assertEqual(bank.BASE_IDS[0], "g6l11-b01")
+        self.assertEqual(bank.BASE_IDS[-1], "g6l11-b16")
+
+    def test_public_hides_goal_and_answers(self):
+        paper = bank.public_paper("test-601-01", True)
+        blob = json.dumps(paper, ensure_ascii=False)
+        for token in ("answer", "explain", "misconception", "goalTags"):
+            self.assertNotIn('"%s"' % token, blob)
+        for q in paper:
+            self.assertNotIn("goal", q)
+            self.assertNotIn("answer", q)
+            self.assertNotIn("G1", q.get("prompt", ""))
+            self.assertNotIn("K1", q.get("prompt", ""))
+            self.assertNotIn("D1", q.get("prompt", ""))
+
+    def test_grade_known_answers(self):
+        self.assertTrue(bank.grade_item("g6l11-b01", "C"))
+        self.assertFalse(bank.grade_item("g6l11-b01", "A"))
+        self.assertTrue(bank.grade_item("g6l11-b14", "B"))
+        self.assertTrue(bank.grade_item("g6l11-c04", "heat"))
+
+
+class StationTests(unittest.TestCase):
+    def test_s1_pass(self):
+        payload = {
+            "learnDone": True,
+            "tableAnswers": {"blow": "touch_or_taste", "homework": "compare_answer"},
+            "campusEventId": "CAMPUS-1",
+            "campusProcessId": "try_adjust",
+            "campusFeedbackId": "hand_temp",
+        }
+        self.assertTrue(evaluate("station1", payload)["passed"])
+
+    def test_s2_pass(self):
+        payload = {
+            "learnDone": True,
+            "q1": "check_clothes",
+            "q2": "probe_food",
+            "q3": "need_human",
+            "q4Device": "temp_sensor",
+            "q4Info": "temp_data",
+        }
+        self.assertTrue(evaluate("station2", payload)["passed"])
+
+    def test_s3_rejects_drink(self):
+        bad = {
+            "diagramKind": "drink",
+            "input": "setpoint_temp",
+            "output": "heat_or_not",
+            "detect": True,
+            "edgeBack": True,
+            "compute": "compare_then_command",
+            "twoProcesses": ["detect", "compare"],
+        }
+        self.assertFalse(evaluate("station3", bad)["passed"])
+
+    def test_s3_pass(self):
+        good = {
+            "diagramKind": "microwave",
+            "input": "setpoint_temp",
+            "output": "heat_or_not",
+            "detect": True,
+            "edgeBack": True,
+            "compute": "compare_then_command",
+            "replacedSetpoint": False,
+            "twoProcesses": ["detect", "compare"],
+        }
+        self.assertTrue(evaluate("station3", good)["passed"])
+
+
+class HttpTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data_dir = tempfile.mkdtemp(prefix="g6l11-test-")
+        cls.port = free_port()
+        cls.app = Application(cls.data_dir, test_mode=True, formal=False)
+        cls.httpd = make_server(cls.app, "127.0.0.1", cls.port)
+        cls.thread = threading.Thread(target=cls.httpd.serve_forever, daemon=True)
+        cls.thread.start()
+        time.sleep(0.15)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+
+    def _url(self, path):
+        return "http://127.0.0.1:%s%s" % (self.port, path)
+
+    def _req(self, method, path, body=None, token=None):
+        import urllib.request
+        data = None if body is None else json.dumps(body).encode()
+        headers = {"Content-Type": "application/json"}
+        if token:
+            headers["X-Token"] = token
+        req = urllib.request.Request(self._url(path), data=data, headers=headers, method=method)
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            raw = resp.read().decode()
+            return resp.status, json.loads(raw) if raw else {}
+
+    def test_forbidden_ports(self):
+        for p in FORBIDDEN_PORTS:
+            with self.assertRaises(SystemExit):
+                bind_port(p)
+
+    def test_health_and_teacher(self):
+        code, health = self._req("GET", "/api/health")
+        self.assertEqual(code, 200)
+        self.assertFalse(health["classroomReady"])
+        code, teacher = self._req("GET", "/api/teacher")
+        self.assertEqual(code, 200)
+        blob = json.dumps(teacher, ensure_ascii=False)
+        self.assertNotIn("incompleteCount", blob)
+
+    def test_login_stations_exam_refresh_fields(self):
+        _, login = self._req("POST", "/api/login", {"classId": "601", "studentId": "test-601-01"})
+        token = login["token"]
+        self._req("POST", "/api/intro", {}, token=token)
+        s1 = {
+            "learnDone": True,
+            "tableAnswers": {"blow": "touch_or_taste", "homework": "compare_answer"},
+            "campusEventId": "CAMPUS-1",
+            "campusProcessId": "try_adjust",
+            "campusFeedbackId": "hand_temp",
+        }
+        _, st = self._req("POST", "/api/station", {"station": "station1", "payload": s1}, token=token)
+        self.assertTrue(st["stations"]["station1"]["verified"])
+        _, st2 = self._req("GET", "/api/state", token=token)
+        self.assertTrue(st2["stations"]["station1"]["verified"])
+        s2 = {
+            "learnDone": True,
+            "q1": "check_clothes",
+            "q2": "probe_food",
+            "q3": "need_human",
+            "q4Device": "temp_sensor",
+            "q4Info": "temp_data",
+        }
+        self._req("POST", "/api/station", {"station": "station2", "payload": s2}, token=token)
+        s3 = {
+            "diagramKind": "microwave",
+            "input": "setpoint_temp",
+            "output": "heat_or_not",
+            "detect": True,
+            "edgeBack": True,
+            "compute": "compare_then_command",
+            "replacedSetpoint": False,
+            "twoProcesses": ["detect", "compare"],
+            "learnDone": True,
+        }
+        _, st3 = self._req("POST", "/api/station", {"station": "station3", "payload": s3}, token=token)
+        self.assertTrue(st3["examUnlocked"])
+        code, paper = self._req("GET", "/api/exam?challenge=1", token=token)
+        self.assertEqual(code, 200)
+        self.assertEqual(len(paper["questions"]), 20)
+        responses = {}
+        for q in paper["questions"]:
+            qid = q["id"]
+            full = bank.get(qid)
+            ans = full["answer"]
+            if full["type"] == "python_fill":
+                responses[qid] = "heat"
+            elif full["type"] == "match":
+                responses[qid] = dict(ans)
+            elif full["type"] in ("order", "blocks"):
+                responses[qid] = list(ans)
+            else:
+                responses[qid] = ans
+        _, result = self._req(
+            "POST",
+            "/api/exam/submit",
+            {"responses": responses, "completed": True},
+            token=token,
+        )
+        self.assertEqual(result["examResult"]["baseCorrect"], 16)
+        self.assertTrue(result["examResult"]["knowledgePassed"])
+        _, after = self._req("GET", "/api/state", token=token)
+        self.assertEqual(after["baseCorrect"], 16)
+        self.assertTrue(after["knowledgePassed"])
+        _, redeem = self._req("POST", "/api/redeem", {"itemId": "x"}, token=token)
+        self.assertFalse(redeem["ok"])
+        import urllib.request
+        with urllib.request.urlopen(self._url("/api/teacher.csv"), timeout=5) as resp:
+            text = resp.read().decode()
+        self.assertIn("classId", text.splitlines()[0])
+
+    def test_formal_roster_counts_if_present(self):
+        path = Path(__file__).resolve().parents[1] / "private" / "roster.json"
+        if path.is_file():
+            rows = load_formal(str(path))
+            self.assertEqual(len(rows), 314)
+            self.assertEqual(
+                CLASS_COUNTS,
+                {"601": 51, "602": 53, "603": 52, "604": 53, "605": 52, "606": 53},
+            )
+
+
+class AssetHashTests(unittest.TestCase):
+    EXPECTED = {
+        "locked/MB-01.png": "53dcf2e1e8ee4291638610f50e4a0370269ae054fdb796b602c5a5d9117c3b50",
+        "locked/CHAR-player.png": "0e229a48f74d6ca2566ec1a08fe9932f5207f75558969af25b3076b99c50c057",
+        "locked/S3-01.png": "9c82ca370b0ac6d9a2d5682ba4f2f2923c28f65510a4a0f47240606347afae88",
+        "locked/I-01.png": "e17451f3fc051d0874a0e3872a1240ebb6138d428fde03ea201f22cfd631a916",
+        "locked/I-02.png": "55daa5e51f2dee69b99e7c182f8dd0282f094a9badaa04e881af4f3532deeac7",
+        "videos/FLOW-I_VID-INTRO-COMPARE.mp4": "6909b462ec93625d83053f7d9b73ac9fd2bd3b878153c4a9cda8735518f36394",
+        "videos/FLOW-A_VID-HOOK-CAMPUS.mp4": "4b00b6e4c60262841d60629a53744db1ff52a1a85fda84e2b6dba0f7cd6d785e",
+        "videos/FLOW-S2_VID-S2-HUMAN-FEEDBACK.mp4": "aafe13a2ef6cba5bf3292992a9b701637ceb027d3192da97a220084ad8b90b49",
+        "videos/FLOW-S3-EDGE_VID-S3-FEEDBACK-EDGE.mp4": "f0f07542ec0a295a2660f3636223d31d16cba01fce77eb19084034b2ba893849",
+        "videos/FLOW-S3-SIM_VID-S3-SIM-FEEDBACK.mp4": "f3ffdb442b49215b4215bd4738b7470aeb651b43527fbcaebdac06bed00812a9",
+    }
+
+    def test_sha256(self):
+        import hashlib
+        base = Path(__file__).resolve().parents[1] / "godot" / "assets"
+        for rel, expect in self.EXPECTED.items():
+            dig = hashlib.sha256((base / rel).read_bytes()).hexdigest()
+            self.assertEqual(dig, expect, rel)
+
+
+if __name__ == "__main__":
+    unittest.main()

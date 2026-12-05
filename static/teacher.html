@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>第11课教师大屏 · 通过反馈知效果</title>
+  <link rel="stylesheet" href="/static/teacher.css">
+</head>
+<body>
+  <header>
+    <div class="title-row">
+      <h1>第11课 · 通过反馈知效果</h1>
+      <span class="badge">免密 · 尚未可上课</span>
+    </div>
+    <p class="note">达标线／法宝为推荐待审。学生端无本入口、不显示未完成人数。缺考不作 0。</p>
+    <div id="overview" class="overview"></div>
+  </header>
+  <section class="filters">
+    <label>班级 <select id="f-class"><option value="">全部</option><option>601</option><option>602</option><option>603</option><option>604</option><option>605</option><option>606</option></select></label>
+    <label>姓名 <input id="f-name" type="text" placeholder="姓名"></label>
+    <label>成绩
+      <select id="f-score">
+        <option value="">全部</option>
+        <option value="pass">已达标</option>
+        <option value="reward">奖励资格</option>
+        <option value="fail">已考未达标</option>
+        <option value="absent">未考</option>
+      </select>
+    </label>
+    <button type="button" id="reload">刷新</button>
+    <a id="csv" href="/api/teacher.csv">导出 CSV</a>
+    <a class="muted" href="/reward-pending">奖励说明（兑换关闭）</a>
+  </section>
+  <div class="legend">
+    <span><i class="dot ok"></i>站过</span>
+    <span><i class="dot no"></i>未过</span>
+    <span><i class="dot abs"></i>未考</span>
+  </div>
+  <table id="grid">
+    <thead>
+      <tr>
+        <th data-key="classId">班</th>
+        <th data-key="displayName">姓名</th>
+        <th data-key="s1">S1</th>
+        <th data-key="s2">S2</th>
+        <th data-key="s3">S3</th>
+        <th data-key="baseSort">基础</th>
+        <th data-key="challengeSort">挑战</th>
+        <th data-key="knowledgePassed">达标</th>
+        <th data-key="rewardEligible">奖励</th>
+        <th data-key="hintUsed">法宝</th>
+        <th data-key="latestAt">完卷</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <script src="/static/teacher.js"></script>
+</body>
+</html>

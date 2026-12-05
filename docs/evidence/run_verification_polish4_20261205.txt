@@ -1,0 +1,7 @@
+G6L11 after a1ee3ba (2026-12-05 Asia/Shanghai)
+1) Evidence capture: run_verification.sh / run_tests.sh now use unittest 2>&1 so stderr body lands in dated evidence.
+2) Small polish: student.html Win7 YaHei/SimHei font fallback (match teacher/reward).
+No Godot re-export this round (no .gd/.pck change).
+Evidence with body: docs/evidence/run_verification_20261205_134542.txt (contains "Ran 12 tests" / OK).
+Did not rewrite historical 134235.
+L5/L6 NOT run; classroomReady=false; redeem closed; no reward vendor.
