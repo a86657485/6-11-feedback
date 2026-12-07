@@ -900,8 +900,12 @@ func _art(path: String, region: Rect2 = Rect2()) -> TextureRect:
 func _station_art(id: String) -> TextureRect:
 	match id:
 		"station1":
-			return _art("res://assets/locked/MB-01.png", Rect2(0, 160, 920, 700))
+			return _art("res://assets/learning/bg-s1-drinkbar.webp")
 		"station2":
+			if s2_step == 2 and s2_q4d == "temp_sensor":
+				return _art("res://assets/learning/s2-microwave-sensor.webp")
+			if s2_step == 2 and s2_q4d == "clean_sensor":
+				return _art("res://assets/learning/s2-washer-sensor.webp")
 			return _art("res://assets/placeholders/S2-01.png")
 		_:
 			return _art("res://assets/learning/heat-workbench.webp")
@@ -1169,10 +1173,12 @@ func _show_s1() -> void:
 	if not s1_cup_evidence.has("feedback"):
 		var model := _station_page("station1", steps, 1)
 		_station_review(model, "station1")
+		_station_more_action("看倒奶反馈短片", func(): _play_video_key("S1"))
 		_show_s1_cup(model)
 		return
 	var box := _station_page("station1", steps, s1_step + 2)
 	_station_review(box, "station1")
+	_station_more_action("看倒奶反馈短片", func(): _play_video_key("S1"))
 	var cfg: Dictionary = GameState.config.get("stations", {}).get("s1", {})
 	if s1_step == 0:
 		_show_s1_table(box, cfg)
@@ -1233,7 +1239,17 @@ func _show_s1_cup(box: VBoxContainer) -> void:
 		)
 		btn_row.add_child(b_reveal)
 		return
-	box.add_child(_panel_label("第二回：看着液面按住倒（有反馈）", 25))
+	var head_row := HBoxContainer.new()
+	head_row.add_theme_constant_override("separation", 10)
+	box.add_child(head_row)
+	var head_lbl := _panel_label("第二回：看着液面按住倒（有反馈）", 23)
+	head_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head_row.add_child(head_lbl)
+	var s1_vid_btn := Button.new()
+	s1_vid_btn.text = "看倒奶反馈短片"
+	s1_vid_btn.custom_minimum_size = Vector2(152, 34)
+	s1_vid_btn.pressed.connect(func(): _play_video_key("S1"))
+	head_row.add_child(s1_vid_btn)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	box.add_child(row)
@@ -1574,15 +1590,24 @@ func _show_s2_sensor(box: VBoxContainer, opts: Dictionary) -> void:
 		12, Vector2(16, 12)
 	))
 	box.add_child(bench)
+	var bench_row := HBoxContainer.new()
+	bench_row.add_theme_constant_override("separation", 12)
+	bench.add_child(bench_row)
 	var bench_msg := _panel_label(
 		"当前设备：我自己能知道效果啦！请选出它送回的数据。" if is_good_dev else (
-			"设备吐槽：声音更大了，但我还是不知道热没热！" if s2_q4d == "louder_beep" else (
-				"设备吐槽：换张直饮水图可测不出我的加热效果！" if s2_q4d == "drink_stand" else "当前设备：还没装检测装置，只能靠人检查。"
+			"设备提示：声音更大了，但我还是不知道热没热！" if s2_q4d == "louder_beep" else (
+				"设备提示：换张直饮水图可测不出我的加热效果！" if s2_q4d == "drink_stand" else "当前设备：还没装检测装置，只能靠人检查。"
 			)
 		),
 		17
 	)
-	bench.add_child(bench_msg)
+	bench_msg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bench_row.add_child(bench_msg)
+	if is_good_dev:
+		var preview_path := "res://assets/learning/s2-microwave-sensor.webp" if s2_q4d == "temp_sensor" else "res://assets/learning/s2-washer-sensor.webp"
+		var preview := _art(preview_path)
+		preview.custom_minimum_size = Vector2(168, 94)
+		bench_row.add_child(preview)
 
 	box.add_child(_panel_label("第 1 步：选零件安装到设备", 16))
 	var dev_flow := HFlowContainer.new()
@@ -1750,6 +1775,10 @@ func _show_s3() -> void:
 	s3_phase = clampi(s3_phase, 0, S3_STAGES.size() - 1)
 	var box := _station_page("station3", S3_STAGES, s3_phase)
 	_station_review(box, "station3")
+	_station_more_action("看闭环控温动画", func():
+		if _play_video_key("S3_LOOP"):
+			s3_sim_played = true
+	)
 	_station_more_action("点播回边说明（K）", func():
 		if _play_video_key("K"):
 			s3_edge_played = true
@@ -1761,7 +1790,7 @@ func _show_s3() -> void:
 
 
 func _s3_render_open_loop_demo(box: VBoxContainer) -> void:
-	box.add_child(_panel_label("先看老微波炉为什么会把饭热过头？", 25))
+	box.add_child(_panel_label("先看老微波炉为什么会一直加热不停？", 24))
 	box.add_child(_panel_label("老图只有「按时间和挡位加热」，没有检测温度也没有反馈回边。", 17))
 	var before: Dictionary = FeedbackExperiment.run_trial(60, 1, {"detect": false, "edgeBack": false, "compute": "time_only", "output": "heat_or_not", "input": "", "replacedSetpoint": false})
 	_s3_comparison_card(box, "无反馈老微波炉运行结果", [
@@ -1777,12 +1806,25 @@ func _s3_render_open_loop_demo(box: VBoxContainer) -> void:
 
 
 func _s3_render_flow_workshop(box: VBoxContainer) -> void:
-	box.add_child(_panel_label("动手画：含反馈的微波炉工作过程示意图", 22))
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 10)
+	box.add_child(title_row)
+	var title_lbl := _panel_label("动手画：含反馈的微波炉工作过程示意图", 21)
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(title_lbl)
+	var loop_vid_btn := Button.new()
+	loop_vid_btn.text = "看闭环控温动画"
+	loop_vid_btn.custom_minimum_size = Vector2(152, 34)
+	loop_vid_btn.pressed.connect(func():
+		if _play_video_key("S3_LOOP"):
+			s3_sim_played = true
+	)
+	title_row.add_child(loop_vid_btn)
 	var canvas_ctrl := FeedbackFlowCanvas.new()
 	canvas_ctrl.custom_minimum_size = Vector2(0, 405)
 	canvas_ctrl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(canvas_ctrl)
-	var next_btn := _station_primary(box, "启动试跑两组通过后，去核验 →", func():
+	var next_btn := _station_primary(box, "试跑两组通过后，去核验 →", func():
 		_s3_open_phase(2)
 	, s3_flow_passed)
 	canvas_ctrl.diagram_changed.connect(func(st: Dictionary):
@@ -2485,9 +2527,9 @@ func _show_exam_result() -> void:
 	var b_col := VBoxContainer.new()
 	b_col.add_theme_constant_override("separation", 4)
 	banner.add_child(b_col)
-	var score_line := "本次成绩：基础层 %d ／ %d 题" % [base_ok, base_total]
+	var score_line := "本次得分：基础层 %d ／ %d 题" % [base_ok, base_total]
 	if chal_done:
-		score_line += "　｜　挑战层 %d ／ %d 题（加分）" % [chal_ok, chal_total]
+		score_line += " ｜ 挑战层 %d ／ %d 题（加分）" % [chal_ok, chal_total]
 	var head := _panel_label(score_line, 24)
 	head.add_theme_color_override("font_color", Color("17573f") if passed else Color("8c4b0e"))
 	b_col.add_child(head)
@@ -2520,7 +2562,7 @@ func _show_exam_result() -> void:
 			c_col.add_theme_constant_override("separation", 4)
 			card.add_child(c_col)
 			var tag := "【未作答】" if bool(item.get("unanswered", false)) else "【答错了】"
-			var q_title := _panel_label("%s %s　%s" % [str(item.get("code", "")), tag, str(item.get("prompt", ""))], 17)
+			var q_title := _panel_label("%s %s %s" % [str(item.get("code", "")), tag, str(item.get("prompt", ""))], 17)
 			c_col.add_child(q_title)
 			var ans_lab := _panel_label("参考答案：" + str(item.get("correctAnswer", "")), 16)
 			ans_lab.add_theme_color_override("font_color", Color("1c6852"))

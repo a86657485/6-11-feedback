@@ -117,6 +117,8 @@ def public_config(test_mode: bool) -> dict:
             "J": "videos/FLOW-S2_VID-S2-HUMAN-FEEDBACK.mp4",
             "K": "videos/FLOW-S3-EDGE_VID-S3-FEEDBACK-EDGE.mp4",
             "L": "videos/FLOW-S3-SIM_VID-S3-SIM-FEEDBACK.mp4",
+            "S1": "videos/FLOW-S1_VID-S1-POUR-FEEDBACK.mp4",
+            "S3_LOOP": "videos/FLOW-S3-LOOP_VID-S3-CLOSED-LOOP.mp4",
             "note": "点播才播、可暂停；K 与 L 分列；播完≠过关；S3-01 不作 K 底。",
         },
     }
