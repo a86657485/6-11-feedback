@@ -6,25 +6,26 @@ extends Control
 const CLASSES := ["601", "602", "603", "604", "605", "606"]
 const STATIONS := ["station1", "station2", "station3"]
 const UI := preload("res://scripts/ui_style.gd")
+const FX := preload("res://scripts/feedback_fx.gd")
 const CampusWorld := preload("res://scripts/campus_world.gd")
 const HUD_HEIGHT := 72
 const FOOTER_HEIGHT := 44
 const StoryAlarmView := preload("res://scripts/story_alarm_view.gd")
 const STORY_BEATS := [
 	{
-		"question": "闹钟响了，小智醒了吗？",
+		"question": "闹钟响了三遍，小智怎么还不醒？",
 		"image": "res://assets/locked/I-01.png",
-		"recap": "闹钟按时响了。小智还在睡。"
+		"recap": "闹钟只管按时响，根本不管小智醒没醒；妈妈会先看小智反应，再决定怎么叫。"
 	},
 	{
-		"question": "妈妈怎么知道还要再叫一声？",
+		"question": "10 秒挑战：闭眼能精准停在 3.0 秒吗？",
 		"image": "res://assets/locked/I-02.png",
-		"recap": "妈妈先看小智的反应，再决定要不要接着叫。"
+		"recap": "看不见结果只能盲猜；眼睛看到跳动的数字（反馈），就能随时调整精准按停！"
 	},
 	{
-		"question": "饭盒的加热效果，谁说了算？",
+		"question": "校园三大故障求助：谁来帮忙改造？",
 		"image": "res://assets/learning/lunch-handoff.webp",
-		"recap": "小安递来一份没热透的饭盒，请你查查谁能看出加热效果。"
+		"recap": "直饮台倒奶溢出、队服洗不净、饭盒没热透！变身「校园反馈改造师」，出发查明真相吧！"
 	},
 ]
 const STATION_NAMES := {
@@ -59,6 +60,14 @@ var _login_filtered: Array = []
 var selected_class: String = "601"
 var selected_student: String = ""
 var intro_page: int = 0
+var intro_alarm_rings: int = 0
+var intro_mom_step: int = 0
+var intro_timer_running: bool = false
+var intro_timer_blind: bool = true
+var intro_timer_sec: float = 0.0
+var intro_blind_stop: float = -1.0
+var intro_open_stop: float = -1.0
+var _intro_timer_lbl: Label
 var campus_arrival := ""
 var learn_mask: ColorRect
 var replay_mask: ColorRect
@@ -74,6 +83,7 @@ var s1_campus_fb: String = ""
 var s1_learn_done: bool = false
 var s1_cup_level := 24
 var s1_blind_done: bool = false
+var s1_blind_revealed: bool = false
 var s1_blind_level: float = 18.0
 var s1_blind_holding: bool = false
 var s1_cup_evidence: Dictionary = {}
@@ -87,6 +97,9 @@ var s2_q4i := ""
 var s2_learn_done: bool = false
 var s2_observe_played: bool = false
 var s2_meal_clue := ""
+var s2_wash_done: bool = false
+var s2_oven_done: bool = false
+var s2_probe_done: bool = false
 
 # S3 local
 var s3_input := ""
@@ -101,6 +114,9 @@ var s3_sim_played: bool = false
 var s3_edge_played: bool = false
 var s3_setpoint: int = 60
 var s3_phase := 0
+var s3_old_oven_temp: int = 60
+var s3_old_oven_taps: int = 0
+var s3_canvas_snapshot: Dictionary = {}
 var s3_lab_case := 1
 var s3_lab_results: Dictionary = {}
 var s3_draft_plan: Dictionary = {}
@@ -242,6 +258,12 @@ func _clear_stage() -> void:
 	station_visual_panel = null
 	station_actions.clear()
 	station_more.get_popup().clear()
+	if toast != null:
+		toast.text = ""
+	_idle_sec = 0.0
+	_intro_timer_lbl = null
+	intro_timer_running = false
+	s1_blind_holding = false
 	screen_title.text = str(STATION_NAMES.get(screen, {
 		"login": "六年级信息科技",
 		"intro": "校园委托",
@@ -272,6 +294,13 @@ func _on_request_failed(message: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if intro_timer_running and screen == "intro" and intro_page == 1:
+		intro_timer_sec = minf(9.9, intro_timer_sec + delta)
+		if is_instance_valid(_intro_timer_lbl):
+			if intro_timer_blind and intro_timer_sec >= 0.7:
+				_intro_timer_lbl.text = "?.? 秒（已遮挡，靠感觉按停！）"
+			else:
+				_intro_timer_lbl.text = "%.1f 秒" % intro_timer_sec
 	if s1_blind_holding and screen == "station1" and not s1_blind_done:
 		s1_blind_level = minf(98.0, s1_blind_level + delta * 28.0)
 	# 约20秒停顿：加强当前导航提示，不泄答案
@@ -283,6 +312,64 @@ func _process(delta: float) -> void:
 		_nav_nudge()
 
 
+func _reset_session_local() -> void:
+	intro_page = 0
+	intro_alarm_rings = 0
+	intro_mom_step = 0
+	intro_timer_running = false
+	intro_timer_sec = 0.0
+	intro_blind_stop = -1.0
+	intro_open_stop = -1.0
+	campus_arrival = ""
+	s1_table.clear()
+	s1_campus_id = ""
+	s1_campus_proc = ""
+	s1_campus_fb = ""
+	s1_learn_done = false
+	s1_cup_level = 24
+	s1_blind_done = false
+	s1_blind_revealed = false
+	s1_blind_level = 18.0
+	s1_blind_holding = false
+	s1_cup_evidence.clear()
+	s1_step = 0
+	s2_q1 = ""
+	s2_q2 = ""
+	s2_q3 = ""
+	s2_q4d = ""
+	s2_q4i = ""
+	s2_learn_done = false
+	s2_observe_played = false
+	s2_meal_clue = ""
+	s2_wash_done = false
+	s2_oven_done = false
+	s2_probe_done = false
+	s2_step = 0
+	s3_input = ""
+	s3_output = ""
+	s3_detect = false
+	s3_edge = false
+	s3_compute = ""
+	s3_replaced = false
+	s3_two.clear()
+	s3_learn_done = false
+	s3_sim_played = false
+	s3_edge_played = false
+	s3_setpoint = 60
+	s3_phase = 0
+	s3_old_oven_temp = 60
+	s3_old_oven_taps = 0
+	s3_canvas_snapshot.clear()
+	s3_flow_passed = false
+	s3_lab_results.clear()
+	s3_draft_plan.clear()
+	s3_diagnostic.clear()
+	exam_questions.clear()
+	exam_responses.clear()
+	exam_index = 0
+	exam_include_challenge = false
+
+
 func _nav_nudge() -> void:
 	match screen:
 		"station1":
@@ -292,7 +379,7 @@ func _nav_nudge() -> void:
 		"station3":
 			_toast(_s3_step_tip())
 		"intro":
-			_toast("一页一问，点下一页继续。")
+			pass
 		"exam":
 			_toast("先看清题目在问什么。")
 		_:
@@ -429,15 +516,20 @@ func _reset_current() -> void:
 			s1_table.clear(); s1_campus_id = ""; s1_campus_proc = ""; s1_campus_fb = ""; s1_learn_done = false; s1_step = 0
 			s1_cup_level = 24
 			s1_blind_done = false
+			s1_blind_revealed = false
 			s1_blind_level = 18.0
 			s1_blind_holding = false
 			s1_cup_evidence.clear()
 		elif screen == "station2":
 			s2_q1 = ""; s2_q2 = ""; s2_q3 = ""; s2_q4d = ""; s2_q4i = ""; s2_learn_done = false; s2_step = 0; s2_observe_played = false
 			s2_meal_clue = ""
+			s2_wash_done = false; s2_oven_done = false; s2_probe_done = false
 		elif screen == "station3":
 			s3_input = ""; s3_output = ""; s3_detect = false; s3_edge = false; s3_compute = ""; s3_replaced = false; s3_two.clear(); s3_learn_done = false
 			s3_phase = 0
+			s3_old_oven_temp = 60
+			s3_old_oven_taps = 0
+			s3_canvas_snapshot.clear()
 			s3_flow_passed = false
 			s3_lab_case = 1
 			s3_lab_results.clear()
@@ -650,6 +742,7 @@ func _show_login() -> void:
 			go.disabled = false
 		if not ok or screen != "login":
 			return
+		_reset_session_local()
 		if GameState.intro_seen:
 			_show_map()
 		else:
@@ -668,6 +761,7 @@ func _show_login() -> void:
 			guest.disabled = false
 		if not ok or screen != "login":
 			return
+		_reset_session_local()
 		_show_intro()
 	)
 	btn_row.add_child(guest)
@@ -689,47 +783,161 @@ func _show_intro() -> void:
 	stage.add_child(art)
 	var box_panel := PanelContainer.new()
 	box_panel.add_theme_stylebox_override("panel", UI.box(UI.PAPER, UI.LINE, 16, Vector2(22, 16)))
-	box_panel.set_anchors_and_offsets_preset(PRESET_CENTER_LEFT)
-	box_panel.offset_left = 28
-	box_panel.offset_right = 416
-	box_panel.offset_top = -214
+	box_panel.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE)
+	box_panel.offset_left = 24
+	box_panel.offset_right = 512
+	box_panel.offset_top = 18
+	box_panel.offset_bottom = -18
 	stage.add_child(box_panel)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	box_panel.add_child(scroll)
 	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 10)
-	box_panel.add_child(box)
-	box.add_child(_panel_label(str(page["question"]), 29))
+	scroll.add_child(box)
+	var step_tag := _panel_label("趣味导入 · 第 %d / 3 幕" % [intro_page + 1], 14)
+	step_tag.add_theme_color_override("font_color", UI.TEAL)
+	box.add_child(step_tag)
+	box.add_child(_panel_label(str(page["question"]), 26))
 	var next := Button.new()
 	var focus: Control = next
 	if intro_page == 0:
-		next.disabled = true
-		box.add_child(_panel_label("你按一下闹钟，看看小智有什么反应。", 18))
 		var clock := StoryAlarmView.new()
 		box.add_child(clock)
-		var result := _panel_label("小智还在睡。", 17)
+		var status_card := PanelContainer.new()
+		status_card.add_theme_stylebox_override("panel", UI.box(UI.SAND, UI.LINE, 10, Vector2(14, 10)))
+		box.add_child(status_card)
+		var bubble := _panel_label("", 17)
+		status_card.add_child(bubble)
+		var row_a := HBoxContainer.new()
+		row_a.add_theme_constant_override("separation", 8)
+		box.add_child(row_a)
 		var ring := Button.new()
-		ring.text = "再响一次"
+		ring.text = "按响普通闹钟"
+		ring.custom_minimum_size = Vector2(150, 42)
+		var mom_btn := Button.new()
+		mom_btn.custom_minimum_size = Vector2(210, 42)
+		var refresh_p0 := func():
+			if intro_mom_step == 0:
+				bubble.text = "小智反应：蒙被呼呼大睡（闹钟已响 %d 次，他还是没醒！）" % intro_alarm_rings if intro_alarm_rings > 0 else "先点「按响普通闹钟」，看看小智醒不醒！"
+				mom_btn.text = "换妈妈来：先喊小智一声"
+				mom_btn.visible = intro_alarm_rings > 0
+				next.disabled = true
+			elif intro_mom_step == 1:
+				bubble.text = "小智反应：翻了个身继续睡！你看到了这个反应，该怎么办？"
+				mom_btn.text = "看他没醒：再叫并拍拍肩膀"
+				mom_btn.visible = true
+				next.disabled = true
+			else:
+				bubble.text = "✓ 小智揉眼起床啦！闹钟只管响（无反馈），妈妈看反应调办法（有反馈）！"
+				status_card.add_theme_stylebox_override("panel", UI.box(Color("e3f3eb"), UI.TEAL, 10, Vector2(14, 10)))
+				mom_btn.visible = false
+				next.disabled = false
 		ring.pressed.connect(func():
-			ring.disabled = true
-			result.text = "闹钟正在响。"
+			intro_alarm_rings += 1
 			clock.ring()
+			FX.shake(status_card, 6.0)
+			refresh_p0.call()
 		)
-		clock.rung.connect(func():
-			result.text = str(page["recap"])
-			next.disabled = false
-			_set_focus(next)
+		mom_btn.pressed.connect(func():
+			intro_mom_step += 1
+			FX.play_chime_ok(self)
+			refresh_p0.call()
+			if intro_mom_step >= 2:
+				_set_focus(next)
 		)
-		box.add_child(ring)
-		box.add_child(result)
-		focus = ring
+		row_a.add_child(ring)
+		row_a.add_child(mom_btn)
+		UI.emphasize(mom_btn)
+		refresh_p0.call()
+		var vid_h := Button.new()
+		vid_h.text = "看动画：闹钟 vs 妈妈叫醒"
+		vid_h.pressed.connect(func(): _play_video_key("H"))
+		box.add_child(vid_h)
+		focus = ring if intro_alarm_rings == 0 else (mom_btn if intro_mom_step < 2 else next)
+	elif intro_page == 1:
+		box.add_child(_panel_label("来玩 10 秒小挑战！先把秒表精准停在 3.0 秒。", 17))
+		var timer_card := PanelContainer.new()
+		timer_card.add_theme_stylebox_override("panel", UI.box(UI.FOREST, UI.GOLD, 12, Vector2(16, 14)))
+		box.add_child(timer_card)
+		var tc := VBoxContainer.new()
+		tc.add_theme_constant_override("separation", 6)
+		timer_card.add_child(tc)
+		_intro_timer_lbl = _panel_label("准备就绪 · 目标 3.0 秒", 24)
+		_intro_timer_lbl.add_theme_color_override("font_color", UI.GOLD)
+		tc.add_child(_intro_timer_lbl)
+		var res_lbl := _panel_label("先试【蒙眼计时】：0.7 秒后数字会被遮住，看你能不能靠猜停准！", 15)
+		res_lbl.add_theme_color_override("font_color", UI.WHITE)
+		tc.add_child(res_lbl)
+		var row_t := HBoxContainer.new()
+		row_t.add_theme_constant_override("separation", 8)
+		box.add_child(row_t)
+		var b_start := Button.new()
+		b_start.custom_minimum_size = Vector2(180, 44)
+		var b_stop := Button.new()
+		b_stop.text = "停在 3.0 秒！"
+		b_stop.custom_minimum_size = Vector2(160, 44)
+		b_stop.disabled = true
+		var update_p1 := func():
+			if intro_blind_stop < 0.0:
+				b_start.text = "① 开始蒙眼计时"
+				next.disabled = false
+			elif intro_open_stop < 0.0:
+				b_start.text = "② 看着数字再试"
+				res_lbl.text = "蒙眼停在 %.1f 秒（偏了 %.1f 秒）！现在看着数字再试一次！" % [intro_blind_stop, absf(intro_blind_stop - 3.0)]
+				next.disabled = false
+			else:
+				b_start.text = "再玩一次看着数字"
+				res_lbl.text = "对比：蒙眼 %.1f 秒 vs 看着数字 %.1f 秒！能看到结果随时调整，这就是反馈！" % [intro_blind_stop, intro_open_stop]
+				next.disabled = false
+		b_start.pressed.connect(func():
+			intro_timer_blind = intro_blind_stop < 0.0
+			intro_timer_sec = 0.0
+			intro_timer_running = true
+			b_start.disabled = true
+			b_stop.disabled = false
+			UI.emphasize(b_stop)
+			_set_focus(b_stop)
+		)
+		b_stop.pressed.connect(func():
+			if not intro_timer_running:
+				return
+			intro_timer_running = false
+			b_stop.disabled = true
+			b_start.disabled = false
+			if intro_timer_blind:
+				intro_blind_stop = intro_timer_sec
+				_intro_timer_lbl.text = "揭晓：%.1f 秒！" % intro_blind_stop
+				FX.shake(timer_card, 8.0)
+			else:
+				intro_open_stop = intro_timer_sec
+				_intro_timer_lbl.text = "看着数字结果：%.1f 秒！" % intro_open_stop
+				FX.play_chime_ok(self)
+			update_p1.call()
+		)
+		row_t.add_child(b_start)
+		row_t.add_child(b_stop)
+		UI.emphasize(b_start)
+		update_p1.call()
+		focus = b_start
 	else:
-		box.add_child(_panel_label(str(page["recap"]), 19))
-	if intro_page > 0:
+		box.add_child(_panel_label(str(page["recap"]), 18))
+		var clues := PanelContainer.new()
+		clues.add_theme_stylebox_override("panel", UI.box(UI.SAND, UI.LINE, 10, Vector2(14, 10)))
+		box.add_child(clues)
+		clues.add_child(_panel_label("今日三大改造委托：\n1. 直饮台：体验盲倒与看液面，找出日常反馈\n2. 值日室：分清人看效果与机器自检，装传感器\n3. 热餐台：动手画出含反馈流程图并闭环试跑", 16))
 		var video := Button.new()
-		video.text = "播放闹钟对照" if intro_page == 1 else "播放校园委托"
-		video.pressed.connect(func(): _play_video_key("H" if intro_page == 1 else "I"))
+		video.text = "看校园三大故障短片"
+		video.custom_minimum_size.y = 42
+		video.pressed.connect(func(): _play_video_key("I"))
 		box.add_child(video)
-	next.text = ["去看看妈妈怎么做", "去接校园委托", "接下委托，进入校园"][intro_page]
+		focus = next
+	next.text = ["下一幕：玩 10 秒反馈挑战 →", "下一幕：接下校园求助令 →", "接下委托，进入校园！"][intro_page]
+	next.custom_minimum_size.y = 44
+	UI.emphasize(next)
 	next.pressed.connect(func():
+		intro_timer_running = false
 		intro_page += 1
 		_show_intro()
 	)
@@ -738,6 +946,7 @@ func _show_intro() -> void:
 	var skip := Button.new()
 	skip.text = "跳过导入"
 	skip.pressed.connect(func():
+		intro_timer_running = false
 		intro_page = STORY_BEATS.size()
 		_show_intro()
 	)
@@ -813,11 +1022,12 @@ func _show_map() -> void:
 
 
 func _has_submitted_exam() -> bool:
-	return GameState.latest is Dictionary and not GameState.latest.is_empty()
+	return GameState.reward_eligible or GameState.knowledge_passed
 
 
 func _open_boat_preview() -> void:
 	if not _has_submitted_exam():
+		_toast("基础层达标（≥13/16 且各部分过半）即可解锁《纸船抢灯》！")
 		return
 	if OS.has_feature("web"):
 		var classroom := JavaScriptBridge.get_interface("G6L11Classroom")
@@ -850,17 +1060,19 @@ func _visit_location(id: String) -> void:
 
 func _map_branch_tip() -> String:
 	if _has_submitted_exam():
-		return "已完成交卷，可以去点亮水上的灯。"
+		return "考核已达标！点右上角去挑战《纸船抢灯》！"
+	if GameState.latest is Dictionary and not GameState.latest.is_empty():
+		return "考核还差一点达标，去考核席再试一次吧！"
 	for id in STATIONS:
 		if GameState.station_passed(id) and not GameState.station_verified(id):
 			return "%s还差提交核验。" % STATION_NAMES[id]
 	if not GameState.station_verified("station1"):
-		return "到直饮台找陈老师。"
+		return "到直饮台找陈老师，找出日常事件里的反馈。"
 	if not GameState.station_verified("station2"):
-		return "到值日室找小安，看看谁在判断效果。"
+		return "到值日室找小安，分清人看效果还是机器自检。"
 	if not GameState.station_verified("station3"):
-		return "去热餐台，给微波炉补上反馈。"
-	return "小安收到了两组运行记录。去考核席试试独立判断。"
+		return "去热餐台，动手给微波炉画出反馈流程图。"
+	return "三站全部通关！去考核席试试独立挑战吧！"
 
 
 func _open_station(id: String) -> void:
@@ -902,10 +1114,6 @@ func _station_art(id: String) -> TextureRect:
 		"station1":
 			return _art("res://assets/learning/bg-s1-drinkbar.webp")
 		"station2":
-			if s2_step == 2 and s2_q4d == "temp_sensor":
-				return _art("res://assets/learning/s2-microwave-sensor.webp")
-			if s2_step == 2 and s2_q4d == "clean_sensor":
-				return _art("res://assets/learning/s2-washer-sensor.webp")
 			return _art("res://assets/placeholders/S2-01.png")
 		_:
 			return _art("res://assets/learning/heat-workbench.webp")
@@ -959,7 +1167,7 @@ func _station_page(id: String, steps: Array, active: int) -> VBoxContainer:
 	var words := VBoxContainer.new()
 	words.add_theme_constant_override("separation", 6)
 	brief.add_child(words)
-	var speaker := "陈老师" if id == "station1" else "小安"
+	var speaker := "陈老师" if id == "station1" else ("小安" if id == "station2" else "校园实验室")
 	var name_tag := _panel_label("%s  ·  %s" % [STATION_NAMES[id], speaker], 20)
 	name_tag.add_theme_color_override("font_color", UI.GOLD)
 	words.add_child(name_tag)
@@ -1188,56 +1396,90 @@ func _show_s1() -> void:
 
 func _show_s1_cup(box: VBoxContainer) -> void:
 	if not s1_blind_done:
-		box.add_child(_panel_label("第一回挑战：按住盲倒（无反馈）", 25))
-		box.add_child(_panel_label("杯子被挡住了，看不见液面！按住下方按钮不放来倒奶，靠感觉松手看能不能刚好停在 60 格！", 17))
-		var cover := PanelContainer.new()
-		cover.custom_minimum_size = Vector2(280, 145)
-		cover.add_theme_stylebox_override("panel", UI.box(UI.FOREST, UI.GOLD, 12, Vector2(18, 16)))
-		box.add_child(cover)
-		var cv := VBoxContainer.new()
-		cv.alignment = BoxContainer.ALIGNMENT_CENTER
-		cv.add_theme_constant_override("separation", 6)
-		cover.add_child(cv)
-		var q_mark := _panel_label("？ 杯子已挡住（看不到液面）", 21)
-		q_mark.add_theme_color_override("font_color", UI.GOLD)
-		cv.add_child(q_mark)
-		var state_tip := _panel_label("按住「按住不放：倒牛奶」开始倒，松手停止（目标 60 格）", 15)
-		state_tip.add_theme_color_override("font_color", UI.WHITE)
-		cv.add_child(state_tip)
-		_station_visual("？ 格", "挡住倒奶（无反馈）")
-		var btn_row := HBoxContainer.new()
-		btn_row.add_theme_constant_override("separation", 12)
-		box.add_child(btn_row)
-		var b_pour := Button.new()
-		b_pour.text = "按住不放：倒牛奶"
-		b_pour.custom_minimum_size = Vector2(200, 48)
-		UI.emphasize(b_pour)
-		b_pour.button_down.connect(func():
-			s1_blind_holding = true
-			state_tip.text = "正在往里倒……靠感觉随时松手！"
-			_toast("正在倒牛奶，但看不见液面到哪了……")
+		box.add_child(_panel_label("第一回挑战：按住盲倒（无反馈）", 24))
+		if not s1_blind_revealed:
+			box.add_child(_panel_label("杯子被纸套完全挡住了！按住下方按钮不放来倒奶，靠感觉松手，看看能不能刚好停在 60 格！", 17))
+			var cover := PanelContainer.new()
+			cover.custom_minimum_size = Vector2(320, 158)
+			cover.add_theme_stylebox_override("panel", UI.box(UI.FOREST, UI.GOLD, 12, Vector2(18, 16)))
+			box.add_child(cover)
+			var cv := VBoxContainer.new()
+			cv.alignment = BoxContainer.ALIGNMENT_CENTER
+			cv.add_theme_constant_override("separation", 8)
+			cover.add_child(cv)
+			var q_mark := _panel_label("？ 遮挡罩已盖上（看不见液面）", 21)
+			q_mark.add_theme_color_override("font_color", UI.GOLD)
+			cv.add_child(q_mark)
+			var state_tip := _panel_label("步骤① 按住左侧按钮倒牛奶 → 松手 → 步骤② 点右侧揭晓！", 15)
+			state_tip.add_theme_color_override("font_color", UI.WHITE)
+			cv.add_child(state_tip)
+			_station_visual("？ 格", "盲倒（无视觉反馈）")
+			var btn_row := HBoxContainer.new()
+			btn_row.add_theme_constant_override("separation", 12)
+			box.add_child(btn_row)
+			var b_pour := Button.new()
+			b_pour.text = "① 按住不放：盲倒牛奶"
+			b_pour.custom_minimum_size = Vector2(220, 48)
+			UI.emphasize(b_pour)
+			var b_reveal := Button.new()
+			b_reveal.text = "② 掀开遮挡看真实液面"
+			b_reveal.custom_minimum_size = Vector2(220, 48)
+			b_reveal.disabled = s1_blind_level <= 19.0
+			b_pour.button_down.connect(func():
+				s1_blind_holding = true
+				state_tip.text = "正在持续往里倒……你看不见液面，随时松手！"
+				_toast("正在盲倒牛奶，靠感觉判断什么时候松手……")
+			)
+			b_pour.button_up.connect(func():
+				s1_blind_holding = false
+				if s1_blind_level > 19.0:
+					b_reveal.disabled = false
+					UI.emphasize(b_reveal)
+					state_tip.text = "已松手停下！现在点右边按钮掀开遮挡看真实液面！"
+			)
+			b_reveal.pressed.connect(func():
+				s1_blind_holding = false
+				var guess_lvl := roundi(s1_blind_level)
+				if guess_lvl <= 19:
+					FX.guide_error(root, cover, "还没开始倒牛奶哦", "杯子里几乎还是空的。", "请先按住左侧「按住不放：盲倒牛奶」1~2 秒再松手！")
+					return
+				s1_blind_revealed = true
+				s1_cup_evidence["blindLevel"] = guess_lvl
+				if abs(guess_lvl - 60) > 5:
+					FX.play_error_tone(self)
+				else:
+					FX.play_chime_ok(self)
+				_show_s1()
+			)
+			btn_row.add_child(b_pour)
+			btn_row.add_child(b_reveal)
+			return
+		var guess_lvl := roundi(s1_blind_level)
+		var diff := guess_lvl - 60
+		var verdict := "只倒了 %d 格，离 60 格还差 %d 格！" % [guess_lvl, abs(diff)] if diff < -5 else (
+			"倒到了 %d 格，超过 60 格满出来 %d 格啦！" % [guess_lvl, diff] if diff > 5 else
+			"竟然猜中了 %d 格！但看不见液面，靠猜不一定每次都准。" % guess_lvl
 		)
-		b_pour.button_up.connect(func():
-			s1_blind_holding = false
-			state_tip.text = "已松手停下！点右边按钮拿开遮挡看真实液面。"
-		)
-		btn_row.add_child(b_pour)
-		var b_reveal := Button.new()
-		b_reveal.text = "拿开遮挡看结果！"
-		b_reveal.custom_minimum_size = Vector2(200, 48)
-		b_reveal.pressed.connect(func():
-			s1_blind_holding = false
-			var guess_lvl := roundi(s1_blind_level)
-			if guess_lvl <= 19:
-				_toast("先按住「按住不放：倒牛奶」倒一点再看结果！")
-				return
-			var verdict := "只到了 %d 格，还差不少！" % guess_lvl if guess_lvl < 54 else ("超过了 %d 格，满出来啦！" % guess_lvl if guess_lvl > 66 else "正好猜到了 %d 格！但靠猜不一定每次都准。" % guess_lvl)
+		var reveal_row := HBoxContainer.new()
+		reveal_row.add_theme_constant_override("separation", 16)
+		box.add_child(reveal_row)
+		var blind_glass := preload("res://scripts/milk_cup_view.gd").new()
+		blind_glass.configure(guess_lvl, 60)
+		reveal_row.add_child(blind_glass)
+		var r_col := VBoxContainer.new()
+		r_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r_col.add_theme_constant_override("separation", 8)
+		reveal_row.add_child(r_col)
+		var res_panel := PanelContainer.new()
+		res_panel.add_theme_stylebox_override("panel", UI.box(UI.WARN_BG if abs(diff) > 5 else Color("e3f3eb"), UI.WARN if abs(diff) > 5 else UI.TEAL, 10, Vector2(14, 10)))
+		r_col.add_child(res_panel)
+		res_panel.add_child(_panel_label("掀开结果：" + verdict, 18))
+		r_col.add_child(_panel_label("思考：没有视觉反馈，不知道现在倒了多少，就不易控制效果！", 16))
+		_station_visual("%d 格" % guess_lvl, "盲倒结果（目标 60 格）", abs(diff) > 5)
+		_station_primary(box, "开始第二回：看着液面精准倒 →", func():
 			s1_blind_done = true
-			s1_cup_evidence["blindLevel"] = guess_lvl
-			_toast("结果：" + verdict + "没有反馈不知道效果，现在看着液面按住再倒一次！")
 			_show_s1()
 		)
-		btn_row.add_child(b_reveal)
 		return
 	var head_row := HBoxContainer.new()
 	head_row.add_theme_constant_override("separation", 10)
@@ -1259,10 +1501,10 @@ func _show_s1_cup(box: VBoxContainer) -> void:
 	var readings := VBoxContainer.new()
 	readings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(readings)
-	readings.add_child(_panel_label("目标：按住倒奶，在 55~66 格标线处松手！", 17))
+	readings.add_child(_panel_label("目标：按住倒奶，盯紧 60 格标线，在 55~65 格之间松手！", 17))
 	var observed := _panel_label("此刻液面 %d 格" % s1_cup_level, 22)
 	readings.add_child(observed)
-	_station_visual("%d 格" % s1_cup_level, "标线 60 格")
+	_station_visual("%d 格" % s1_cup_level, "标线 60 格", s1_cup_level > 65)
 	var scene_reading := station_reading
 	glass.reading_changed.connect(func(level: int):
 		observed.text = "此刻液面 %d 格" % level
@@ -1276,16 +1518,20 @@ func _show_s1_cup(box: VBoxContainer) -> void:
 		if not s1_cup_evidence.has("levels"):
 			s1_cup_evidence["levels"] = [24]
 		s1_cup_evidence["levels"].append(level)
-		if level > 68:
-			_toast("倒到 %d 格超标线啦！点「倒掉重来」再试一次。" % level)
+		if level > 65:
+			FX.play_error_tone(self)
+			_show_s1()
+			FX.guide_error(root, null, "倒超标线满出来啦！", "你松手晚了一点，液面升到了 %d 格（超过 65 格）。" % level, "点「倒掉重来」，下次看到液面靠近 60 格虚线时提前松手！")
+			return
 		elif level >= 55:
-			_toast("太准了！停在 %d 格，刚好在标线附近！" % level)
+			FX.play_chime_ok(self)
+			_toast("太准了！精准停在 %d 格！快回答下方问题。" % level)
 		else:
-			_toast("现在停在 %d 格，还差一点，可以继续按住补倒。" % level)
+			_toast("现在停在 %d 格，还差一点，继续按住补倒即可。" % level)
 		_show_s1()
 	)
-	if s1_cup_level > 68:
-		readings.add_child(_panel_label("超过标线啦！点下方倒掉重来。", 16))
+	if s1_cup_level > 65:
+		readings.add_child(_panel_label("超过 65 格啦！点下方倒掉重来再试一次。", 16))
 		_station_primary(box, "倒掉重来（回到 24 格）", func():
 			s1_cup_level = 24
 			_show_s1()
@@ -1300,12 +1546,13 @@ func _show_s1_cup(box: VBoxContainer) -> void:
 		hold_btn.button_up.connect(func(): glass.set_holding_pour(false))
 		box.add_child(hold_btn)
 	else:
-		readings.add_child(_panel_label("停在 %d 格！靠哪条信息，你知道刚才该松手？" % s1_cup_level))
+		readings.add_child(_panel_label("停在 %d 格！靠哪条信息，你知道刚才该松手？" % s1_cup_level, 18))
 		var on_act := func():
-			_toast("按按钮是做过的动作。要判断结果，再看杯中有什么变化。")
+			FX.guide_error(root, readings, "把「过程」和「反馈」分清楚哦", "「我刚才按过倒牛奶」只是你做过的动作，盲倒时你也按了按钮，但不知道什么时候停。", "想一想：看着倒奶时，你的眼睛看到了什么变化才决定松手？")
 		var on_obs := func():
+			FX.play_chime_ok(self)
 			s1_cup_evidence["feedback"] = "observed_level"
-			_toast("把你刚看到的结果记进反馈栏。")
+			_toast("说得太对了！把看到的反馈记进记录板。")
 			_show_s1()
 		for item in _shuffle_choices([
 			{"key": "act", "text": "我刚才按过倒牛奶", "fn": on_act},
@@ -1410,19 +1657,36 @@ func _submit_s1_evidence() -> void:
 	if not ok or screen != "station1":
 		return
 	if GameState.station_verified("station1"):
-		_toast("记录已经核验。去值日室看看。")
-		_show_map()
+		FX.celebrate(
+			root,
+			"直饮台通关成功！",
+			"★ 获得徽章：生活反馈发现者 ★",
+			"本关学会了：日常事件中的反馈，是人通过看、摸、对比等方式从结果获得的信息，用来调整下一步做法！",
+			"凯旋返回校园，前往值日室 →",
+			func(): _show_map()
+		)
 	else:
 		GameState.misses["station1"] = int(GameState.misses.get("station1", 0)) + 1
 		var evidence: Dictionary = GameState.stations.get("station1", {}).get("evidence", {})
 		if not evidence.get("e1_table", true):
-			s1_step = 0
-			_show_s1()
-			_toast(_miss_tip("station1"))
+			FX.guide_error(
+				root, null,
+				"记录板里还有一行没找准哦",
+				"吹气降温或做练习题的「反馈」栏选得不够准确。",
+				_miss_tip("station1") + "（注意：别把「过程」动作再选一遍！）",
+				func():
+					s1_step = 0
+					_show_s1()
+			)
 		elif not evidence.get("e2_campus", true):
-			_toast("过程和获得的信息要来自同一件事。再核对一次。")
+			FX.guide_error(
+				root, null,
+				"校园事件的搭配还没对上",
+				"你选的「处理过程」和「获得的信息」没有和上面的校园事件对应起来。",
+				"先读一遍你选的「校园事件」，再选属于同一件事的处理办法与反馈信息！"
+			)
 		else:
-			_toast(_miss_tip("station1"))
+			FX.guide_error(root, null, "再检查一下本站答案", "有选项还不吻合。", _miss_tip("station1"))
 
 
 func _station_table_row(box: VBoxContainer) -> HBoxContainer:
@@ -1473,92 +1737,128 @@ func _show_s2() -> void:
 
 func _show_s2_inspection(box: VBoxContainer) -> void:
 	const DeviceView = preload("res://scripts/station_device_view.gd")
-	box.add_child(_panel_label("进值日室查两条线索", 25))
-	var instruction := _panel_label("先点洗衣机，看看衣服洗净了吗。", 17)
+	var top_r := HBoxContainer.new()
+	top_r.add_theme_constant_override("separation", 10)
+	box.add_child(top_r)
+	var title_l := _panel_label("进值日室查两条线索：洗衣机和微波炉", 23)
+	title_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_r.add_child(title_l)
+	var vid_j := Button.new()
+	vid_j.text = "看值日室动画"
+	vid_j.custom_minimum_size = Vector2(138, 34)
+	vid_j.pressed.connect(func():
+		if _play_video_key("J"):
+			s2_observe_played = true
+	)
+	top_r.add_child(vid_j)
+
+	var instruction := _panel_label("按顺序点选下方按钮，动手检查洗衣机和微波炉的工作结果！", 16)
 	box.add_child(instruction)
+
+	var btn_bar := HBoxContainer.new()
+	btn_bar.add_theme_constant_override("separation", 10)
+	box.add_child(btn_bar)
+	var wash_btn := Button.new()
+	wash_btn.custom_minimum_size = Vector2(170, 44)
+	wash_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var oven_btn := Button.new()
+	oven_btn.custom_minimum_size = Vector2(170, 44)
+	oven_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var probe_btn := Button.new()
+	probe_btn.custom_minimum_size = Vector2(170, 44)
+	probe_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_bar.add_child(wash_btn)
+	btn_bar.add_child(oven_btn)
+	btn_bar.add_child(probe_btn)
+
 	var device := DeviceView.new()
 	box.add_child(device)
-	var wash_note := _panel_label("洗衣机 · 等待检查", 19)
-	var meal_note := _panel_label("微波炉 · 等待检查", 19)
+	var wash_note := _panel_label("① 洗衣机：等待检查……", 17)
+	var meal_note := _panel_label("② 微波炉：等待检查……", 17)
 	box.add_child(wash_note)
 	var washer_evidence := _art("res://assets/learning/washed-sleeve.webp")
 	washer_evidence.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	washer_evidence.custom_minimum_size.y = 124
+	washer_evidence.custom_minimum_size.y = 128
 	box.add_child(washer_evidence)
-	washer_evidence.hide()
+	washer_evidence.visible = s2_wash_done and not s2_oven_done
 	box.add_child(meal_note)
-	meal_note.hide()
 
-	# 模拟手持温度计的读数沿用下一站的低温样本。
 	var target := 60
 	var measured := FeedbackExperiment.sample_temperature(target, 0)
-	var measure := _station_primary(box, "测饭盒中心", func():
-		instruction.text = "小智把手持温度计对准饭盒中心。"
-		_station_visual("等待读数", "小智正在测饭盒中心")
-		device.play(DeviceView.Phase.PROBE, measured)
-	, false)
-	measure.hide()
-	measure.pressed.connect(func():
-		measure.disabled = true
-		measure.hide()
-		_set_focus(null)
-	)
-	var next := _station_primary(box, "用两条线索作判断", func():
+	var next := _station_primary(box, "两条线索查清！进入判断 →", func():
 		s2_step = 1
 		_show_s2()
-	, false)
-	next.hide()
-	var wash_marker := _station_hotspot("检查洗衣机", Vector2(0.08, 0.50), func():
-		instruction.text = "看滚筒停下来，再看衣服。"
-		wash_note.text = "洗衣机模型正在完成最后一段。"
-		_station_visual("滚筒转动", "等待看见衣服的结果")
+	, s2_probe_done)
+
+	var sync_buttons := func():
+		wash_btn.text = "✓ 1. 洗衣机已查" if s2_wash_done else "1. 检查洗衣机"
+		wash_btn.disabled = s2_wash_done
+		oven_btn.text = "✓ 2. 微波炉已查" if s2_oven_done else "2. 启动并检查微波炉"
+		oven_btn.disabled = (not s2_wash_done) or s2_oven_done
+		probe_btn.text = "✓ 3. 已测 %d ℃" % measured if s2_probe_done else "3. 温度计测饭盒中心"
+		probe_btn.disabled = (not s2_oven_done) or s2_probe_done
+		if not s2_wash_done:
+			UI.emphasize(wash_btn)
+			_set_focus(wash_btn)
+		elif not s2_oven_done:
+			UI.emphasize(oven_btn)
+			_set_focus(oven_btn)
+		elif not s2_probe_done:
+			UI.emphasize(probe_btn)
+			_set_focus(probe_btn)
+		else:
+			next.disabled = false
+			_set_focus(next)
+		if s2_wash_done:
+			wash_note.text = "✓ 洗衣机线索：定时停了，但爸爸检查衣服发现袖口还有泥点，只好再洗一遍！"
+		if s2_probe_done:
+			meal_note.text = "✓ 微波炉线索：计时响了，但小智测饭盒中心只有 %d ℃（期望 %d ℃），没热透！" % [measured, target]
+		elif s2_oven_done:
+			meal_note.text = "微波炉线索：提示音只说明时间到了，机器并不知道饭热没热透！快点 3. 测温度。"
+
+	wash_btn.pressed.connect(func():
+		wash_btn.disabled = true
+		instruction.text = "滚筒正在转……看看洗完后的衣服干净了吗！"
+		_station_visual("洗衣中", "等待检查衣服效果")
 		device.play(DeviceView.Phase.WASH)
 	)
-	var meal_marker := _station_hotspot("检查微波炉", Vector2(0.70, 0.49), func():
-		instruction.text = "看看计时结束时，机器知道了什么。"
+	oven_btn.pressed.connect(func():
+		oven_btn.disabled = true
 		washer_evidence.hide()
-		meal_note.show()
-		meal_note.text = "微波炉模型正在计时。"
-		_station_visual("正在计时", "饭盒中心的温度还不知道")
+		instruction.text = "微波炉按定时加热中……听听响铃时它知道温度吗？"
+		_station_visual("计时中", "机器不知道饭盒温度")
 		device.play(DeviceView.Phase.TIMER)
 	)
-	meal_marker.hide()
-	wash_marker.pressed.connect(func():
-		wash_marker.disabled = true
-		wash_marker.hide()
-		_set_focus(null)
-	)
-	meal_marker.pressed.connect(func():
-		meal_marker.disabled = true
-		meal_marker.hide()
-		_set_focus(null)
+	probe_btn.pressed.connect(func():
+		probe_btn.disabled = true
+		instruction.text = "小智把手持温度计探入饭盒中心……"
+		_station_visual("测温中", "正在读取饭盒中心温度")
+		device.play(DeviceView.Phase.PROBE, measured)
 	)
 	device.finished.connect(func(phase: int):
+		if screen != "station2" or not device.is_inside_tree():
+			return
 		match phase:
 			DeviceView.Phase.WASH:
-				wash_note.text = "洗衣机停了。爸爸查看衣袖，还有泥点。"
-				washer_evidence.visible = washer_evidence.texture != null
-				instruction.text = "再点微波炉，查看饭盒的线索。"
-				_station_visual("衣袖上还有泥点", "爸爸发现了问题")
-				meal_marker.show()
-				_set_focus(meal_marker)
+				s2_wash_done = true
+				washer_evidence.show()
+				FX.play_chime_ok(self)
+				instruction.text = "衣服还没洗净！洗衣机自己不知道。接着点「2. 启动并检查微波炉」！"
+				_station_visual("袖口有泥点", "靠爸爸检查才发现", true)
 			DeviceView.Phase.TIMER:
-				meal_note.text = "微波炉响了。提示音只说明时间到了。"
-				instruction.text = "帮小智用手持温度计测饭盒中心。"
-				_station_visual("计时结束", "饭盒中心的温度还不知道")
-				measure.show()
-				measure.disabled = false
-				_set_focus(measure)
+				s2_oven_done = true
+				FX.play_chime_ok(self)
+				instruction.text = "叮！计时到了。请点「3. 温度计测饭盒中心」看看热透没！"
+				_station_visual("计时结束", "中心温度还不知道", true)
 			DeviceView.Phase.PROBE:
+				s2_probe_done = true
 				s2_meal_clue = "值日室记录：这份饭中心测到 %d ℃，低于期望的 %d ℃。" % [measured, target]
-				meal_note.text += "\n小智用手持温度计测到 %d ℃，期望 %d ℃（模拟）。" % [measured, target]
-				instruction.text = "两条线索都记下了。"
-				_station_visual("%d ℃" % measured, "期望 %d ℃ · 还不够热" % target)
-				next.show()
-				next.disabled = false
-				_set_focus(next)
+				FX.play_chime_ok(self)
+				instruction.text = "两条线索全拿到！两台机器自己都不知道效果，全靠人发现！"
+				_station_visual("%d ℃" % measured, "期望 %d ℃ · 没热透" % target, true)
+		sync_buttons.call()
 	)
-	_set_focus(wash_marker)
+	sync_buttons.call()
 
 
 func _show_s2_observer(box: VBoxContainer, opts: Dictionary) -> void:
@@ -1580,36 +1880,46 @@ func _show_s2_observer(box: VBoxContainer, opts: Dictionary) -> void:
 
 
 func _show_s2_sensor(box: VBoxContainer, opts: Dictionary) -> void:
-	box.add_child(_panel_label("动手改造：给机器装上「检测装置」", 24))
-	box.add_child(_panel_label("点选下方零件装到设备上试跑，看看哪个零件能让机器自己知道效果！", 16))
+	box.add_child(_panel_label("动手改造：给微波炉或洗衣机装上「检测装置」", 23))
+	box.add_child(_panel_label("选一种设备（微波炉或洗衣机）安装正确检测装置，再配对它送回的数据！", 16))
 	var bench := PanelContainer.new()
 	var is_good_dev := s2_q4d in ["temp_sensor", "clean_sensor"]
+	var is_bad_dev := (not s2_q4d.is_empty()) and (not is_good_dev)
 	bench.add_theme_stylebox_override("panel", UI.box(
-		Color("e3f3eb") if is_good_dev else Color("fff2dd"),
-		Color("2c8769") if is_good_dev else Color("d9982c"),
+		Color("e3f3eb") if is_good_dev else (UI.WARN_BG if is_bad_dev else Color("fff2dd")),
+		UI.TEAL if is_good_dev else (UI.WARN if is_bad_dev else Color("d9982c")),
 		12, Vector2(16, 12)
 	))
 	box.add_child(bench)
 	var bench_row := HBoxContainer.new()
-	bench_row.add_theme_constant_override("separation", 12)
+	bench_row.add_theme_constant_override("separation", 14)
 	bench.add_child(bench_row)
-	var bench_msg := _panel_label(
-		"当前设备：我自己能知道效果啦！请选出它送回的数据。" if is_good_dev else (
-			"设备提示：声音更大了，但我还是不知道热没热！" if s2_q4d == "louder_beep" else (
-				"设备提示：换张直饮水图可测不出我的加热效果！" if s2_q4d == "drink_stand" else "当前设备：还没装检测装置，只能靠人检查。"
-			)
-		),
-		17
-	)
+	var msg_text := ""
+	if s2_q4d == "temp_sensor":
+		msg_text = "✓ 微波炉改造成功：「我自己能知道食物加热的效果啦！」请在下方向它配对送回的数据。"
+		_station_visual("已装温度检测", "微波炉自己能知道效果！", false)
+	elif s2_q4d == "clean_sensor":
+		msg_text = "✓ 洗衣机改造成功：「我自己能检测水质和干净程度啦！」请在下方向它配对送回的数据。"
+		_station_visual("已装水质检测", "洗衣机自己能知道效果！", false)
+	elif s2_q4d == "louder_beep":
+		msg_text = "！ 改造失败：提示音开得再大，机器还是不知道饭热没热、衣服洗没洗净！"
+		_station_visual("无反馈", "光靠响声测不到效果", true)
+	elif s2_q4d == "drink_stand":
+		msg_text = "！ 改造失败：换成直饮水图可帮不了洗衣机和微波炉检测效果！"
+		_station_visual("无反馈", "装错了无关零件", true)
+	else:
+		msg_text = "当前设备：还没装检测装置，只能靠人眼看、手摸来检查。"
+		_station_visual("待改造", "请选检测装置安装", false)
+	var bench_msg := _panel_label(msg_text, 17)
 	bench_msg.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bench_row.add_child(bench_msg)
 	if is_good_dev:
 		var preview_path := "res://assets/learning/s2-microwave-sensor.webp" if s2_q4d == "temp_sensor" else "res://assets/learning/s2-washer-sensor.webp"
 		var preview := _art(preview_path)
-		preview.custom_minimum_size = Vector2(168, 94)
+		preview.custom_minimum_size = Vector2(210, 118)
 		bench_row.add_child(preview)
 
-	box.add_child(_panel_label("第 1 步：选零件安装到设备", 16))
+	box.add_child(_panel_label("第 1 步：选零件安装到设备（微波炉测温度 / 洗衣机测干净程度）", 16))
 	var dev_flow := HFlowContainer.new()
 	dev_flow.add_theme_constant_override("h_separation", 8)
 	dev_flow.add_theme_constant_override("v_separation", 8)
@@ -1619,19 +1929,22 @@ func _show_s2_sensor(box: VBoxContainer, opts: Dictionary) -> void:
 		var btn := Button.new()
 		btn.text = ("✓ " if s2_q4d == oid else "+ 安装：") + str(opt.get("text", ""))
 		if s2_q4d == oid:
-			UI.emphasize(btn)
+			if oid in ["temp_sensor", "clean_sensor"]:
+				UI.emphasize(btn)
+			else:
+				UI.warn_button(btn)
 		btn.pressed.connect(func():
 			GameState.push_undo({"kind": "s2_q", "field": "s2_q4d", "prev": s2_q4d})
 			s2_q4d = oid
 			if oid in ["temp_sensor", "clean_sensor"]:
-				_station_visual("已装检测", "我自己能知道效果！", false)
+				FX.play_chime_ok(self)
 			else:
-				_station_visual("无反馈", "还是测不到效果", true)
+				FX.play_error_tone(self)
 			_show_s2()
 		)
 		dev_flow.add_child(btn)
 
-	box.add_child(_panel_label("第 2 步：它能送回什么信息？", 16))
+	box.add_child(_panel_label("第 2 步：这个装置能送回什么反馈信息？", 16))
 	var info_flow := HFlowContainer.new()
 	info_flow.add_theme_constant_override("h_separation", 8)
 	info_flow.add_theme_constant_override("v_separation", 8)
@@ -1650,11 +1963,13 @@ func _show_s2_sensor(box: VBoxContainer, opts: Dictionary) -> void:
 		info_flow.add_child(ibtn)
 
 	var ready_submit := (not s2_q4d.is_empty()) and (not s2_q4i.is_empty())
-	_station_primary(box, "提交本站", _submit_s2_evidence, ready_submit)
+	_station_primary(box, "提交本站改造方案", _submit_s2_evidence, ready_submit)
 	_station_more_action("回看谁在判断", func():
 		s2_step = 1
 		_show_s2()
 	)
+	if is_bad_dev:
+		FX.shake(bench, 8.0)
 
 
 func _submit_s2_evidence() -> void:
@@ -1673,19 +1988,36 @@ func _submit_s2_evidence() -> void:
 	if not ok or screen != "station2":
 		return
 	if GameState.station_verified("station2"):
-		_toast("装置和数据已经核验。去工作台作图。")
-		_show_map()
+		FX.celebrate(
+			root,
+			"值日室改装通关成功！",
+			"★ 获得徽章：智能设备改造师 ★",
+			"本关学会了：普通开环设备靠人检查结果；装上检测装置把数据送回系统，机器就能自己知道效果！",
+			"前往热餐台，动手画反馈流程图 →",
+			func(): _show_map()
+		)
 	else:
 		GameState.misses["station2"] = int(GameState.misses.get("station2", 0)) + 1
 		var evidence: Dictionary = GameState.stations.get("station2", {}).get("evidence", {})
 		if not evidence.get("e3_human", true):
-			s2_step = 1
-			_show_s2()
-			_toast(_miss_tip("station2"))
+			FX.guide_error(
+				root, null,
+				"「谁发现效果不对」还有一处没选准",
+				"前面关于洗衣机和微波炉是谁在获取反馈的判断有误。",
+				_miss_tip("station2"),
+				func():
+					s2_step = 1
+					_show_s2()
+			)
 		elif not evidence.get("e4_device", true):
-			_toast("这个装置会测到什么？再核对装置和数据。")
+			FX.guide_error(
+				root, null,
+				"改装零件与送回的数据不配套！",
+				"装「检测温度装置」应该送回「温度数据」；装「检测干净程度/水质装置」应该送回「干净程度/水质数据」，不能装无关零件或张冠李戴！",
+				"检查第 1 步装的传感器和第 2 步选的数据是否是一对。"
+			)
 		else:
-			_toast(_miss_tip("station2"))
+			FX.guide_error(root, null, "再检查一下改造方案", "请重新核对本题选择。", _miss_tip("station2"))
 
 
 func _shuffle_choices(items: Array, salt: String) -> Array:
@@ -1779,9 +2111,13 @@ func _show_s3() -> void:
 		if _play_video_key("S3_LOOP"):
 			s3_sim_played = true
 	)
-	_station_more_action("点播回边说明（K）", func():
+	_station_more_action("看回边原理动画", func():
 		if _play_video_key("K"):
 			s3_edge_played = true
+	)
+	_station_more_action("看凉热对照动画", func():
+		if _play_video_key("L"):
+			s3_sim_played = true
 	)
 	match s3_phase:
 		0: _s3_render_open_loop_demo(box)
@@ -1790,69 +2126,125 @@ func _show_s3() -> void:
 
 
 func _s3_render_open_loop_demo(box: VBoxContainer) -> void:
-	box.add_child(_panel_label("先看老微波炉为什么会一直加热不停？", 24))
-	box.add_child(_panel_label("老图只有「按时间和挡位加热」，没有检测温度也没有反馈回边。", 17))
-	var before: Dictionary = FeedbackExperiment.run_trial(60, 1, {"detect": false, "edgeBack": false, "compute": "time_only", "output": "heat_or_not", "input": "", "replacedSetpoint": false})
-	_s3_comparison_card(box, "无反馈老微波炉运行结果", [
-		"期望温度：60 ℃ ｜ 饭盒此刻已经是 60 ℃",
-		"结果：因为没有反馈，老微波炉依然继续加热到 %d ℃ 过热了！" % int(before["timerNext"]),
-	])
-	_station_visual("%d ℃" % int(before["timerNext"]), "无反馈：继续加热！", true)
+	box.add_child(_panel_label("动手试一试：老微波炉为什么会一直加热不停？", 23))
+	box.add_child(_panel_label("这台无反馈老微波炉只看定时，不测温度。现在饭盒已经是 60 ℃，你再按一次加热试试！", 16))
+	var card := PanelContainer.new()
+	var is_over := s3_old_oven_temp > 60
+	card.add_theme_stylebox_override("panel", UI.box(UI.WARN_BG if is_over else UI.SAND, UI.WARN if is_over else UI.LINE, 12, Vector2(16, 14)))
+	box.add_child(card)
+	var cc := VBoxContainer.new()
+	cc.add_theme_constant_override("separation", 6)
+	card.add_child(cc)
+	var temp_lbl := _panel_label("饭盒当前温度：%d ℃ （期望目标：60 ℃）" % s3_old_oven_temp, 22)
+	temp_lbl.add_theme_color_override("font_color", UI.WARN if is_over else UI.TEAL)
+	cc.add_child(temp_lbl)
+	var desc_lbl := _panel_label(
+		"！ 过热警报！老微波炉没有检测温度也没有回边，你按了 %d 次它就一直猛热到 %d ℃！" % [s3_old_oven_taps, s3_old_oven_temp]
+		if is_over else
+		"点下方按钮启动老微波炉，看看已经 60 ℃ 的饭盒会不会自动停下来！",
+		16
+	)
+	cc.add_child(desc_lbl)
+	var action_row := HBoxContainer.new()
+	action_row.add_theme_constant_override("separation", 10)
+	box.add_child(action_row)
+	var heat_btn := Button.new()
+	heat_btn.text = "点此体验：老微波炉再加热 10 秒"
+	heat_btn.custom_minimum_size = Vector2(260, 44)
+	if not is_over:
+		UI.emphasize(heat_btn)
+	else:
+		UI.warn_button(heat_btn)
+	heat_btn.pressed.connect(func():
+		s3_old_oven_taps += 1
+		s3_old_oven_temp = mini(98, s3_old_oven_temp + 16)
+		FX.play_error_tone(self)
+		_show_s3()
+	)
+	action_row.add_child(heat_btn)
+	var vid_k := Button.new()
+	vid_k.text = "看回边原理动画"
+	vid_k.custom_minimum_size = Vector2(150, 44)
+	vid_k.pressed.connect(func():
+		if _play_video_key("K"):
+			s3_edge_played = true
+	)
+	action_row.add_child(vid_k)
+	_station_visual("%d ℃" % s3_old_oven_temp, "无反馈：过热啦！" if is_over else "饭盒已到 60 ℃", is_over)
+	if is_over:
+		FX.shake(card, 9.0)
 	_station_primary(box, "去动手画「含反馈的流程图」→", func():
 		s3_diagnostic["prediction"] = "继续加热"
 		s3_diagnostic["diagnosis"] = "not_used"
 		_s3_open_phase(1)
-	)
+	, is_over)
 
 
 func _s3_render_flow_workshop(box: VBoxContainer) -> void:
 	var title_row := HBoxContainer.new()
-	title_row.add_theme_constant_override("separation", 10)
+	title_row.add_theme_constant_override("separation", 8)
 	box.add_child(title_row)
-	var title_lbl := _panel_label("动手画：含反馈的微波炉工作过程示意图", 21)
+	var title_lbl := _panel_label("动手画：含反馈的微波炉工作过程示意图", 20)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title_lbl)
+	var k_btn := Button.new()
+	k_btn.text = "看回边原理"
+	k_btn.custom_minimum_size = Vector2(114, 34)
+	k_btn.pressed.connect(func():
+		if _play_video_key("K"):
+			s3_edge_played = true
+	)
+	title_row.add_child(k_btn)
 	var loop_vid_btn := Button.new()
-	loop_vid_btn.text = "看闭环控温动画"
-	loop_vid_btn.custom_minimum_size = Vector2(152, 34)
+	loop_vid_btn.text = "看闭环动画"
+	loop_vid_btn.custom_minimum_size = Vector2(114, 34)
 	loop_vid_btn.pressed.connect(func():
 		if _play_video_key("S3_LOOP"):
 			s3_sim_played = true
 	)
 	title_row.add_child(loop_vid_btn)
 	var canvas_ctrl := FeedbackFlowCanvas.new()
-	canvas_ctrl.custom_minimum_size = Vector2(0, 405)
-	canvas_ctrl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	canvas_ctrl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(canvas_ctrl)
-	var next_btn := _station_primary(box, "试跑两组通过后，去核验 →", func():
+	if not s3_canvas_snapshot.is_empty():
+		canvas_ctrl.restore_state(s3_canvas_snapshot)
+	var next_btn := _station_primary(box, "✓ 闭环流程图已画通！进入核验 →" if s3_flow_passed else "试跑两组通过后，去核验 →", func():
 		_s3_open_phase(2)
 	, s3_flow_passed)
+	_station_visual("%d ℃ 目标" % s3_setpoint, "画通闭环并试跑两组", false)
 	canvas_ctrl.diagram_changed.connect(func(st: Dictionary):
+		s3_canvas_snapshot = st.duplicate(true)
 		s3_input = str(st.get("input", ""))
 		s3_compute = str(st.get("compute", ""))
 		s3_output = str(st.get("output", ""))
 		s3_detect = bool(st.get("detect", false))
 		s3_edge = bool(st.get("edgeBack", false))
 		s3_replaced = bool(st.get("replacedSetpoint", false))
+		s3_setpoint = int(st.get("targetTemp", 60))
 		s3_flow_passed = bool(st.get("isComplete", false)) and int(st.get("simCasesPassed", 0)) >= 2
+		_station_visual("%d ℃ 自动停" % s3_setpoint if s3_flow_passed else "%d ℃ 目标" % s3_setpoint, "闭环反馈生效" if s3_flow_passed else "请补齐流程图并试跑", false)
 		if is_instance_valid(next_btn):
 			next_btn.disabled = not s3_flow_passed
+			next_btn.text = "✓ 闭环流程图已画通！进入核验 →" if s3_flow_passed else "试跑两组通过后，去核验 →"
 			if s3_flow_passed:
-				next_btn.text = "✓ 闭环流程图已画通！进入核验 →"
 				_set_focus(next_btn)
 	)
 	canvas_ctrl.sim_verified.connect(func(ok: bool, summary: String):
 		if ok:
 			s3_flow_passed = true
 			s3_diagnostic["explanation"] = "compared"
-			s3_lab_results[0] = FeedbackExperiment.run_trial(60, 0, _s3_control_plan())
-			s3_lab_results[1] = FeedbackExperiment.run_trial(60, 1, _s3_control_plan())
-			_station_visual("60 ℃ 自动停", "闭环反馈生效", false)
-			_toast("太棒了！你画的反馈流程图试跑成功！")
+			s3_lab_results[0] = FeedbackExperiment.run_trial(s3_setpoint, 0, _s3_control_plan())
+			s3_lab_results[1] = FeedbackExperiment.run_trial(s3_setpoint, 1, _s3_control_plan())
+			_station_visual("%d ℃ 自动停" % s3_setpoint, "两组闭环试跑通过！", false)
+			_toast("太棒了！你画的反馈流程图两组试跑全部成功！")
+		elif summary.begins_with("FAIL:"):
+			var err_reason := summary.substr(5)
+			_station_visual("试跑过热！", "流程图还缺关键环节", true)
+			FX.guide_error(root, canvas_ctrl, "闭环试跑过热失败！", err_reason, "先按提示把对应方框积木选对，并把右侧与左侧两组小点连成闭合回路，再点试跑！")
 		elif summary.begins_with("正在运行"):
-			_station_visual("运行中", "沿流程图测试", false)
+			_station_visual("运行中", "沿流程图动态测试", false)
 		else:
-			_station_visual("需调整", summary.left(14), true)
+			_station_visual("还差一组", summary.left(14), false)
 	)
 
 
@@ -2076,14 +2468,47 @@ func _s3_check_explanation(reason: String) -> void:
 
 
 func _s3_render_verification(box: VBoxContainer) -> void:
-	box.add_child(_panel_label("比原图多出了哪两个过程？", 25))
+	var top_bar := HBoxContainer.new()
+	top_bar.add_theme_constant_override("separation", 8)
+	box.add_child(top_bar)
+	var heading := _panel_label("最后一步：比无反馈原图多出了哪两个过程？", 22)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_bar.add_child(heading)
+	var back_draw := Button.new()
+	back_draw.text = "← 返回修改流程图"
+	back_draw.pressed.connect(func(): _s3_open_phase(1))
+	top_bar.add_child(back_draw)
+
+	var summary := PanelContainer.new()
+	summary.add_theme_stylebox_override("panel", UI.box(Color("e6f5ee"), UI.TEAL, 10, Vector2(14, 10)))
+	box.add_child(summary)
+	summary.add_child(_panel_label("✓ 你的含反馈流程图已通过「凉饭自动加热到 %d℃ 停」与「热饭自动不加热」两组闭环测试！" % s3_setpoint, 16))
+
+	var vid_row := HBoxContainer.new()
+	vid_row.add_theme_constant_override("separation", 10)
+	box.add_child(vid_row)
+	var vid_l := Button.new()
+	vid_l.text = "看凉饭 vs 热饭对照动画"
+	vid_l.pressed.connect(func():
+		if _play_video_key("L"):
+			s3_sim_played = true
+	)
+	vid_row.add_child(vid_l)
+	var opt_note := _panel_label("（选看，帮你加深理解）", 14)
+	opt_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	opt_note.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	vid_row.add_child(opt_note)
+
+	box.add_child(_panel_label("请勾选具备反馈的微波炉比原图新增加的两个关键过程（选 2 项）：", 17))
 	var cfg: Dictionary = GameState.config.get("stations", {}).get("s3", {})
 	var picks := VBoxContainer.new()
+	picks.add_theme_constant_override("separation", 8)
 	box.add_child(picks)
 	for option in _shuffle_choices(cfg.get("twoProcessOptions", []), "s3_two"):
 		var choice := CheckBox.new()
 		var id := str(option["id"])
-		choice.text = str(option["text"])
+		choice.text = "  " + str(option["text"])
+		choice.custom_minimum_size.y = 44
 		choice.button_pressed = id in s3_two
 		picks.add_child(choice)
 		choice.toggled.connect(func(checked: bool):
@@ -2093,7 +2518,8 @@ func _s3_render_verification(box: VBoxContainer) -> void:
 				s3_two.erase(id)
 			_update_s3_verify_button(primary_s3_verify)
 		)
-	primary_s3_verify = _station_primary(box, "", _s3_activate_verification, false)
+	_station_visual("已画通闭环", "选出新增的两个过程", false)
+	primary_s3_verify = _station_primary(box, "提交核验", _s3_activate_verification, false)
 	_update_s3_verify_button(primary_s3_verify)
 
 
@@ -2101,7 +2527,7 @@ var primary_s3_verify: Button
 
 
 func _update_s3_verify_button(button: Button) -> void:
-	button.text = "提交核验" if s3_sim_played else "点播运行示意（L）"
+	button.text = "提交核验" if s3_two.size() == 2 else "请先勾选 2 个过程（已选 %d / 2）" % s3_two.size()
 	button.disabled = s3_two.size() != 2
 	if not button.disabled:
 		_set_focus(button)
@@ -2110,11 +2536,6 @@ func _update_s3_verify_button(button: Button) -> void:
 
 
 func _s3_activate_verification() -> void:
-	if not s3_sim_played:
-		if _play_video_key("L"):
-			s3_sim_played = true
-			_update_s3_verify_button(primary_s3_verify)
-		return
 	_submit_s3_final()
 
 
@@ -2197,16 +2618,12 @@ func _s3_has_valid_trial() -> bool:
 
 
 func _s3_step_tip() -> String:
-	return [
-		"先选一个预测，再用运行结果检查。",
-		"留意温度计的读数和设备的指令。",
-		"设备作决定时，读到了什么信息？",
-		"找一找，哪个环节要用到实测温度。",
-		"设定值和实测值都要用上。",
-		"用两组条件检查你的方案。",
-		"对照两组记录，看看指令为什么不同。",
-		"选好两个过程，再按底部提示继续。",
-	][s3_phase]
+	var tips := [
+		"点按钮体验老微波炉无反馈过热，再进入下一步画图。",
+		"点画布空框填积木，再把两组小点连成闭环后点试跑！",
+		"勾选具备反馈的微波炉新增加的两个过程，然后提交核验。",
+	]
+	return tips[clampi(s3_phase, 0, tips.size() - 1)]
 
 
 func _s3_control_plan() -> Dictionary:
@@ -2222,10 +2639,7 @@ func _s3_control_plan() -> Dictionary:
 
 func _submit_s3_final() -> void:
 	if not _s3_has_valid_trial() or not s3_diagnostic.has("explanation"):
-		_toast("先用两组运行记录说明指令为什么变了。")
-		return
-	if not s3_sim_played:
-		_toast("请先点播运行示意（L）。")
+		FX.guide_error(root, null, "还没有完成两组闭环试跑", "请先回到流程图画布完成「凉饭」和「热饭」两组试跑验证。", "点下方按钮返回流程图画布完成试跑！", func(): _s3_open_phase(1))
 		return
 	primary_s3_verify.disabled = true
 	var payload := _s3_control_plan()
@@ -2245,12 +2659,23 @@ func _submit_s3_final() -> void:
 	if not ok or screen != "station3":
 		return
 	if GameState.station_verified("station3"):
-		_toast("微波炉图已核验，考核已开放。")
-		_show_map()
+		FX.celebrate(
+			root,
+			"热餐台闭环大通关成功！",
+			"★ 获得徽章：反馈流程图大师 ★",
+			"本关学会了：含反馈的控制系统多了「检测」和「比较」两个关键过程，并通过「回边」把结果送回，才能自动调整不过热！",
+			"三站全通！前往考核席迎接最后挑战 →",
+			func(): _show_map()
+		)
 	else:
 		GameState.misses["station3"] = int(GameState.misses.get("station3", 0)) + 1
 		_update_s3_verify_button(primary_s3_verify)
-		_toast("再对照你的修理步骤，检查新加进图里的两个过程。")
+		FX.guide_error(
+			root, null,
+			"勾选的两个过程不对哦",
+			"想一想刚才你在微波炉流程图中新加了什么模块，又怎么改了「计算」框里的规则？",
+			"给外壳换颜色并不会影响温度控制，应勾选与「检测温度」和「与期望值比较」相关的两项！"
+		)
 
 
 # ---------- Exam ----------
@@ -2284,18 +2709,15 @@ func _show_exam() -> void:
 		return
 	if exam_index >= exam_questions.size():
 		var layer := Label.new()
-		layer.text = "基础层已答完" if not exam_include_challenge else "挑战层已答完"
-		layer.add_theme_font_size_override("font_size", 22)
+		layer.text = "基础层已全部答完！" if not exam_include_challenge else "基础层与挑战层已全部答完！"
+		layer.add_theme_font_size_override("font_size", 24)
 		box.add_child(layer)
 		var done := Label.new()
-		done.text = "可交卷。挑战层只加分，不扣基础。"
+		done.text = "现在可以交卷查看得分和解析；挑战层只加分，不影响基础达标。"
 		box.add_child(done)
-		var warn := Label.new()
-		warn.text = "达标线为推荐待审，非已批准。"
-		warn.modulate = Color(0.55, 0.35, 0.1)
-		box.add_child(warn)
 		var submit := Button.new()
-		submit.text = "交卷"
+		submit.text = "立即交卷，查看得分"
+		submit.custom_minimum_size.y = 46
 		UI.emphasize(submit)
 		submit.pressed.connect(func():
 			submit.disabled = true
@@ -2370,19 +2792,37 @@ func _show_exam() -> void:
 		var cards: Array = q.get("cards", [])
 		var order: Array = []
 		var tip := Label.new()
-		tip.text = "按顺序点积木。未点完前不交卷。"
+		tip.text = "按合理顺序依次点选下方积木卡片拼装（全部选完自动进入下一题）："
 		box.add_child(tip)
+		var seq_panel := PanelContainer.new()
+		seq_panel.add_theme_stylebox_override("panel", UI.box(UI.SAND, UI.LINE, 10, Vector2(12, 8)))
+		box.add_child(seq_panel)
+		var seq_lbl := _panel_label("已拼顺序：（还没选积木）", 16)
+		seq_lbl.add_theme_color_override("font_color", UI.TEAL)
+		seq_panel.add_child(seq_lbl)
 		var row := HFlowContainer.new()
-		row.add_theme_constant_override("h_separation", 8)
+		row.add_theme_constant_override("h_separation", 10)
 		row.add_theme_constant_override("v_separation", 8)
 		box.add_child(row)
 		var card_btns: Array[Button] = []
+		var picked_btns: Array[Button] = []
+		var update_seq := func():
+			if order.is_empty():
+				seq_lbl.text = "已拼顺序：（还没选积木）"
+			else:
+				var parts: Array[String] = []
+				for idx_s in range(order.size()):
+					parts.append("[%d] %s" % [idx_s + 1, str(order[idx_s])])
+				seq_lbl.text = "已拼顺序：" + "  →  ".join(parts)
 		for c in cards:
 			var b := Button.new()
-			b.text = str(c.get("text", c))
+			b.text = "【积木】" + str(c.get("text", c))
+			b.custom_minimum_size.y = 42
 			b.pressed.connect(func(t=str(c.get("text", c)), btn=b):
 				order.append(t)
+				picked_btns.append(btn)
 				btn.disabled = true
+				update_seq.call()
 				if order.size() == cards.size():
 					GameState.push_undo({"kind": "exam", "qid": qid, "prev_index": exam_index})
 					exam_responses[qid] = order.duplicate()
@@ -2391,72 +2831,155 @@ func _show_exam() -> void:
 			)
 			row.add_child(b)
 			card_btns.append(b)
+		var b_ops := HBoxContainer.new()
+		b_ops.add_theme_constant_override("separation", 10)
+		box.add_child(b_ops)
+		var undo_blk := Button.new()
+		undo_blk.text = "← 撤回上一块"
+		undo_blk.pressed.connect(func():
+			if order.is_empty():
+				return
+			order.pop_back()
+			var last_btn: Button = picked_btns.pop_back()
+			if is_instance_valid(last_btn):
+				last_btn.disabled = false
+			update_seq.call()
+		)
+		b_ops.add_child(undo_blk)
 		var reset_q := Button.new()
 		reset_q.text = "重选本题"
 		reset_q.pressed.connect(func():
 			order.clear()
+			picked_btns.clear()
 			for cb in card_btns:
 				cb.disabled = false
+			update_seq.call()
 		)
-		box.add_child(reset_q)
+		b_ops.add_child(reset_q)
 	elif q.get("type") == "match":
 		var left: Array = q.get("left", [])
 		var right: Array = q.get("right", [])
 		var info := Label.new()
-		info.text = "先看左侧，再点对应右侧。"
+		info.text = "请看当前待配对的题目，再点下方最匹配的选项："
 		box.add_child(info)
-		var state := {"i": 0, "map": {}}
-		var cur := Label.new()
-		if left.size() > 0:
-			cur.text = "当前：" + str(left[0].get("text"))
-		box.add_child(cur)
+		var state := {"i": 0, "map": {}, "history": []}
+		var cur_panel := PanelContainer.new()
+		cur_panel.add_theme_stylebox_override("panel", UI.box(Color("e6f5ee"), UI.TEAL, 10, Vector2(14, 10)))
+		box.add_child(cur_panel)
+		var cur := _panel_label("", 19)
+		cur.add_theme_color_override("font_color", UI.FOREST)
+		cur_panel.add_child(cur)
+		var paired_lbl := _panel_label("已配对：（暂无）", 15)
+		paired_lbl.add_theme_color_override("font_color", UI.MUTED)
+		box.add_child(paired_lbl)
+		var update_match_ui := func():
+			var idx_m := int(state["i"])
+			if idx_m < left.size():
+				cur.text = "当前第 %d / %d 项：%s" % [idx_m + 1, left.size(), str(left[idx_m].get("text"))]
+			var hist: Array = state["history"]
+			if hist.is_empty():
+				paired_lbl.text = "已配对：（暂无）"
+			else:
+				var lines: Array[String] = []
+				for h in hist:
+					lines.append("✓ %s → %s" % [str(h["l"]), str(h["r"])])
+				paired_lbl.text = "已配对：\n" + "\n".join(lines)
+		update_match_ui.call()
 		var right_btns: Array[Button] = []
 		for r in right:
 			var b := Button.new()
 			b.text = str(r.get("text"))
+			b.custom_minimum_size.y = 42
 			b.pressed.connect(func(rt=str(r.get("text")), btn=b):
 				var i := int(state["i"])
 				if i >= left.size():
 					return
-				state["map"][str(left[i].get("text"))] = rt
+				var lt := str(left[i].get("text"))
+				state["map"][lt] = rt
+				state["history"].append({"l": lt, "r": rt, "btn": btn})
 				state["i"] = i + 1
 				btn.disabled = true
+				update_match_ui.call()
 				if int(state["i"]) >= left.size():
 					GameState.push_undo({"kind": "exam", "qid": qid, "prev_index": exam_index})
 					exam_responses[qid] = state["map"].duplicate()
 					exam_index += 1
 					_show_exam()
-				else:
-					cur.text = "当前：" + str(left[int(state["i"])].get("text"))
 			)
 			box.add_child(b)
 			right_btns.append(b)
+		var m_ops := HBoxContainer.new()
+		m_ops.add_theme_constant_override("separation", 10)
+		box.add_child(m_ops)
+		var undo_m := Button.new()
+		undo_m.text = "← 撤回上一条"
+		undo_m.pressed.connect(func():
+			var hist: Array = state["history"]
+			if hist.is_empty():
+				return
+			var last_h: Dictionary = hist.pop_back()
+			state["map"].erase(str(last_h["l"]))
+			state["i"] = maxi(0, int(state["i"]) - 1)
+			var lb: Button = last_h["btn"]
+			if is_instance_valid(lb):
+				lb.disabled = false
+			update_match_ui.call()
+		)
+		m_ops.add_child(undo_m)
 		var reset_m := Button.new()
 		reset_m.text = "重选本题"
 		reset_m.pressed.connect(func():
 			state["i"] = 0
 			state["map"].clear()
+			state["history"].clear()
 			for rb in right_btns:
 				rb.disabled = false
-			if left.size() > 0:
-				cur.text = "当前：" + str(left[0].get("text"))
+			update_match_ui.call()
 		)
-		box.add_child(reset_m)
+		m_ops.add_child(reset_m)
 	elif q.get("type") == "python_fill":
-		var tmpl := Label.new()
-		tmpl.text = str(q.get("template", "")).replace("\\n", "\n")
-		tmpl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(tmpl)
+		var code_card := PanelContainer.new()
+		code_card.add_theme_stylebox_override("panel", UI.box(UI.FOREST, UI.TEAL, 10, Vector2(16, 12)))
+		box.add_child(code_card)
+		var tmpl := _panel_label(str(q.get("template", "")).replace("\\n", "\n"), 19)
+		tmpl.add_theme_color_override("font_color", UI.GOLD)
+		code_card.add_child(tmpl)
 		var edit := LineEdit.new()
-		edit.placeholder_text = "填空"
+		edit.placeholder_text = "请输入动作指令（如 heat 或 加热），也可直接点下方选项填入"
+		edit.custom_minimum_size.y = 42
 		if answered:
 			edit.text = str(exam_responses.get(qid))
 		box.add_child(edit)
+		var chip_row := HFlowContainer.new()
+		chip_row.add_theme_constant_override("h_separation", 8)
+		chip_row.add_theme_constant_override("v_separation", 6)
+		box.add_child(chip_row)
+		for word_item in _shuffle_choices([
+			{"id": "heat", "text": "heat"},
+			{"id": "stop", "text": "stop"},
+			{"id": "cool", "text": "cool"},
+			{"id": "wait", "text": "wait"},
+		], "c04_words"):
+			var w_btn := Button.new()
+			var w_txt := str(word_item["text"])
+			w_btn.text = w_txt
+			w_btn.custom_minimum_size = Vector2(96, 38)
+			w_btn.pressed.connect(func():
+				edit.text = w_txt
+			)
+			chip_row.add_child(w_btn)
 		var ok := Button.new()
-		ok.text = "下一题"
+		ok.text = "完成作答，去交卷 →" if exam_index + 1 >= exam_questions.size() else "下一题 →"
+		ok.custom_minimum_size.y = 44
+		UI.emphasize(ok)
 		ok.pressed.connect(func():
+			var val := edit.text.strip_edges()
+			if val.is_empty():
+				FX.shake(edit, 8.0)
+				_toast("请先输入动作指令，或直接点上方快捷选项填入！")
+				return
 			GameState.push_undo({"kind": "exam", "qid": qid, "prev_index": exam_index})
-			exam_responses[qid] = edit.text
+			exam_responses[qid] = val
 			exam_index += 1
 			_show_exam()
 		)
@@ -2609,7 +3132,17 @@ func _show_exam_result() -> void:
 	back_map.custom_minimum_size = Vector2(150, 44)
 	back_map.pressed.connect(_show_map)
 	actions.add_child(back_map)
-	_toast("已交卷：基础 %d／%d" % [base_ok, base_total])
+	var toast_score := "已交卷：基础 %d／%d" % [base_ok, base_total]
+	if chal_done:
+		toast_score += " ｜ 挑战 %d／%d" % [chal_ok, chal_total]
+	_toast(toast_score)
+	if passed:
+		FX.play_fanfare(self)
+		var burst := FX.ConfettiLayer.new()
+		stage.add_child(burst)
+	else:
+		FX.play_error_tone(self)
+		FX.shake(banner, 9.0)
 
 
 func _attach_exam_diagram(box: VBoxContainer, q: Dictionary) -> void:
@@ -2618,7 +3151,6 @@ func _attach_exam_diagram(box: VBoxContainer, q: Dictionary) -> void:
 		return
 	var kind := str(q.get("diagramKind", "microwave")).strip_edges()
 	if kind != "" and kind != "microwave":
-		# 本课只展示微波炉图；直饮水等种类直接拒绝
 		var reject := Label.new()
 		reject.text = "本题图须为微波炉过程。"
 		reject.modulate = Color(0.55, 0.3, 0.1)
@@ -2630,38 +3162,31 @@ func _attach_exam_diagram(box: VBoxContainer, q: Dictionary) -> void:
 	match ref:
 		"S3-01":
 			path = "res://assets/locked/S3-01.png"
-			# 无反馈底／反例：说明不得写成「含反馈图」
-			fallback_cap = "无反馈微波炉底图（反例）"
+			fallback_cap = "无反馈微波炉工作过程图（反例）"
 		"S3-02":
 			path = "res://assets/placeholders/S3-02.png"
-			fallback_cap = "参照：含反馈图（占位）"
+			fallback_cap = "含反馈微波炉工作过程示意图"
 		_:
-			var unk := Label.new()
-			unk.text = "示意图未配置。"
-			unk.modulate = Color(0.55, 0.3, 0.1)
-			box.add_child(unk)
 			return
-	# 若题库自带说明，优先用；但仍禁止把 S3-01 说成含反馈
 	var cap_text := note if note != "" else fallback_cap
 	if ref == "S3-01" and ("含反馈图" in cap_text) and ("无反馈" not in cap_text):
 		cap_text = fallback_cap
 	var cap := Label.new()
 	cap.text = cap_text
 	cap.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cap.modulate = Color(0.4, 0.4, 0.4)
+	cap.add_theme_color_override("font_color", UI.TEAL)
 	box.add_child(cap)
 	var mw := _tex(path)
 	if mw:
+		var frame := PanelContainer.new()
+		frame.add_theme_stylebox_override("panel", UI.box(Color.WHITE, UI.LINE, 10, Vector2(8, 8)))
+		box.add_child(frame)
 		var tr := TextureRect.new()
 		tr.texture = mw
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.custom_minimum_size = Vector2(640, 164)
-		box.add_child(tr)
-	var ban := Label.new()
-	ban.text = "不作直饮水图判分。"
-	ban.modulate = Color(0.55, 0.3, 0.1)
-	box.add_child(ban)
+		tr.custom_minimum_size = Vector2(680, 240)
+		frame.add_child(tr)
 
 
 func _miss_tip(station: String) -> String:

@@ -32,17 +32,20 @@
     if (!doc || !doc.body) return false;
     if (doc.getElementById("g6l11-boat-preview")) return true;
 
-    var dialog = doc.createElement("dialog");
-    if (typeof dialog.showModal !== "function") return false;
-    dialog.id = "g6l11-boat-preview";
-    dialog.setAttribute("aria-labelledby", "g6l11-boat-title");
-    dialog.style.cssText = "box-sizing:border-box;display:flex;flex-direction:column;position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#101a2c;color:#ffefd5;overflow:hidden;";
+    // Win7 Chrome compatible fullscreen modal (fallback from <dialog> to <div>)
+    var useDialog = false;
+    var container = doc.createElement("div");
+    container.id = "g6l11-boat-preview";
+    container.setAttribute("role", "dialog");
+    container.setAttribute("aria-modal", "true");
+    container.setAttribute("aria-labelledby", "g6l11-boat-title");
+    container.style.cssText = "box-sizing:border-box;display:flex;flex-direction:column;position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;margin:0;padding:0;border:0;z-index:9999;background:#101a2c;color:#ffefd5;overflow:hidden;";
 
     var toolbar = doc.createElement("header");
     toolbar.style.cssText = "flex:none;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 16px;background:#1b2b40;font:16px sans-serif;";
     var title = doc.createElement("strong");
     title.id = "g6l11-boat-title";
-    title.textContent = "纸船抢灯 · 结课试玩";
+    title.textContent = "纸船抢灯 · 结课挑战";
     var closeButton = doc.createElement("button");
     closeButton.id = "g6l11-boat-return";
     closeButton.type = "button";
@@ -57,36 +60,29 @@
     frame.referrerPolicy = "no-referrer";
     frame.style.cssText = "flex:1;min-height:0;width:100%;border:0;background:#101a2c;";
 
+    function onEsc(event) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      closePreview();
+    }
     function closePreview() {
-      if (!dialog.parentNode) return;
-      if (dialog.open) dialog.close();
-      dialog.parentNode.removeChild(dialog);
+      doc.removeEventListener("keydown", onEsc);
+      if (!container.parentNode) return;
+      if (useDialog && container.open) container.close();
+      container.parentNode.removeChild(container);
       var canvas = doc.getElementById("canvas");
       if (canvas) canvas.focus();
     }
     closeButton.addEventListener("click", closePreview);
-    dialog.addEventListener("cancel", function (event) {
-      event.preventDefault();
-      closePreview();
-    });
+    doc.addEventListener("keydown", onEsc);
     frame.addEventListener("load", function () {
       if (!frame.contentDocument) return;
-      frame.contentDocument.addEventListener("keydown", function (event) {
-        if (event.key !== "Escape") return;
-        event.preventDefault();
-        closePreview();
-      });
+      frame.contentDocument.addEventListener("keydown", onEsc);
     });
     frame.src = "/static/reward-boat/index.html";
-    dialog.appendChild(toolbar);
-    dialog.appendChild(frame);
-    doc.body.appendChild(dialog);
-    try {
-      dialog.showModal();
-    } catch (error) {
-      dialog.parentNode.removeChild(dialog);
-      return false;
-    }
+    container.appendChild(toolbar);
+    container.appendChild(frame);
+    doc.body.appendChild(container);
     closeButton.focus();
     return true;
   }

@@ -417,11 +417,11 @@ class AssetHashTests(unittest.TestCase):
         "locked/S3-01.png": "9c82ca370b0ac6d9a2d5682ba4f2f2923c28f65510a4a0f47240606347afae88",
         "locked/I-01.png": "e17451f3fc051d0874a0e3872a1240ebb6138d428fde03ea201f22cfd631a916",
         "locked/I-02.png": "55daa5e51f2dee69b99e7c182f8dd0282f094a9badaa04e881af4f3532deeac7",
-        "videos/FLOW-I_VID-INTRO-COMPARE.mp4": "6909b462ec93625d83053f7d9b73ac9fd2bd3b878153c4a9cda8735518f36394",
-        "videos/FLOW-A_VID-HOOK-CAMPUS.mp4": "4b00b6e4c60262841d60629a53744db1ff52a1a85fda84e2b6dba0f7cd6d785e",
-        "videos/FLOW-S2_VID-S2-HUMAN-FEEDBACK.mp4": "aafe13a2ef6cba5bf3292992a9b701637ceb027d3192da97a220084ad8b90b49",
-        "videos/FLOW-S3-EDGE_VID-S3-FEEDBACK-EDGE.mp4": "f0f07542ec0a295a2660f3636223d31d16cba01fce77eb19084034b2ba893849",
-        "videos/FLOW-S3-SIM_VID-S3-SIM-FEEDBACK.mp4": "f3ffdb442b49215b4215bd4738b7470aeb651b43527fbcaebdac06bed00812a9",
+        "videos/FLOW-I_VID-INTRO-COMPARE.mp4": "6fceed78e9fc9b50b9e81fa7f8504ef8e43cc3781d3ec0edb6c0c088d0147504",
+        "videos/FLOW-A_VID-HOOK-CAMPUS.mp4": "140459c9e95182261e8afd0e42b4c78eab7c127543f8b0fc3c24568af6ea7fba",
+        "videos/FLOW-S2_VID-S2-HUMAN-FEEDBACK.mp4": "295f71afca560227aba9aaf211bf68470d9cec0ea391b9fbd1d74ef086ef504f",
+        "videos/FLOW-S3-EDGE_VID-S3-FEEDBACK-EDGE.mp4": "03eac9eac2c015213181241f30d0f5eefe268bdd320ff8b2e018924b3edf190f",
+        "videos/FLOW-S3-SIM_VID-S3-SIM-FEEDBACK.mp4": "7c248fc20e482e1fa076cb5a0ac09f9b6e0d81e4edcbf8072b60d379cd90eef1",
     }
 
     def test_sha256(self):

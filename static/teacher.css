@@ -325,8 +325,8 @@ select:disabled{color:#728b86;background:#edf2ec}
 .qsort-btn:hover,.qsort-btn.on{background:var(--sea);border-color:var(--sea);color:#fff}
 .text-button{background:transparent;border:0;color:#8e4c14;text-decoration:underline;padding:3px 6px;font-weight:700;font-size:12px}
 
-.table-wrap{overflow:auto;border:1px solid #d5e4db;border-radius:12px;max-height:680px}
-table{border-collapse:collapse;width:100%;min-width:1120px;font-size:13.5px}
+.table-wrap{overflow-x:auto;overflow-y:auto;border:1px solid #d5e4db;border-radius:12px;max-height:680px;max-width:100%}
+table{border-collapse:collapse;width:100%;min-width:960px;font-size:13.5px}
 thead th{
   position:sticky;
   top:0;
@@ -376,13 +376,14 @@ tr.row-selected{background:#fff8ea !important}
 .ev-toggle{border:1px solid #b2cfc2;background:#fffdf4;color:#1d5f58;border-radius:7px;padding:3px 8px;font-size:12px;font-weight:700}
 .ev-toggle:hover{background:#e6f3ec}
 
-tr.ev-row td{background:#f6faf6;border-bottom:2px solid #d5e4db;padding:12px 14px}
+tr.ev-row td{background:#f6faf6;border-bottom:2px solid #d5e4db;padding:12px 14px;white-space:normal}
+.evidence-detail{max-width:100%;box-sizing:border-box}
 .ev-cards.s3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.ev-card{border:1px solid #d6e6db;border-radius:10px;padding:9px 10px;background:#fffdf7}
-.ev-card header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.ev-card{border:1px solid #d6e6db;border-radius:10px;padding:9px 10px;background:#fffdf7;min-width:0}
+.ev-card header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px}
 .ev-bar{height:6px;background:#e8f0e8;border-radius:4px;overflow:hidden;margin-bottom:6px}
 .ev-bar i{display:block;height:100%;background:#3d8f76}
-.ev-line{display:flex;justify-content:space-between;gap:6px;font-size:12px;color:#5f7a75;line-height:1.55}
+.ev-line{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#5f7a75;line-height:1.55;flex-wrap:wrap;word-break:break-word}
 .ev-mark.ok{color:#1f7556;font-weight:700}
 .ev-mark.no{color:#9aa9a4}
 .ev-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}

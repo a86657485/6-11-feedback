@@ -246,9 +246,11 @@ function renderMisc(o) {
   bars($("miscChart"), items);
   if (tagsBox) {
     tagsBox.innerHTML = miscs.map(function (m) {
-      return '<span class="misc-chip" title="' + esc(m.sample_explain || "") + '"><b>' +
+      var exp = String(m.sample_explain || "");
+      var shortExp = exp.length > 36 ? (exp.slice(0, 36) + "…") : exp;
+      return '<span class="misc-chip" title="' + esc(exp) + '"><b>' +
         esc(m.misconception_id) + "</b> (" + m.count + "人次)" +
-        (m.sample_explain ? ("：" + esc(String(m.sample_explain).slice(0, 20))) : "") + "</span>";
+        (shortExp ? ("：" + esc(shortExp)) : "") + "</span>";
     }).join("");
   }
   if (miscs.length) {
@@ -446,7 +448,9 @@ function evidenceHTML(row) {
     } else if (key === "s2") {
       extra = "人获取判断：" + (det.e3_human ? "齐" : "待") + "｜装置与数据：" + (det.e4_device ? "齐" : "待");
     } else {
-      extra = "微波炉原图：" + (det.e5_microwave ? "齐" : "待") + "｜检测比较回边：" + (det.e6_loop ? "齐" : "待");
+      var hasDraft = !!(det.e5_draft || det.e5_microwave);
+      var hasLoop = !!(det.e6_two_processes || det.e6_loop);
+      extra = "含反馈流程图：" + (hasDraft ? "齐" : "待") + "｜检测与比较核验：" + (hasLoop ? "齐" : "待");
     }
     return '<article class="ev-card">' +
       "<header><strong>" + esc(meta.label) + '</strong><span class="ev-mark ' + (done ? "ok" : "no") + '">' +

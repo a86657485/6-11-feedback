@@ -70,9 +70,13 @@ func travel_to(id: String) -> void:
 	var stop := _entry(id)
 	if stop.is_empty():
 		return
+	if _nearby_id == id and not _walking_to_point:
+		_interact_with_nearby()
+		return
 	_travel_id = id
 	_destination = _floor_point(stop["anchor"])
 	_walking_to_point = true
+	_update_nearby()
 
 
 func _build_stops() -> void:
@@ -167,10 +171,10 @@ func _layout() -> void:
 	for stop in _entries:
 		var card: Button = _cards[str(stop["id"])]
 		var ground := _screen_point(stop["anchor"])
-		card.size = Vector2(144, 54)
+		card.size = Vector2(142, 54)
 		var above := ground.y + 70.0 > size.y
-		card.position = Vector2(clampf(ground.x - 72.0, 12.0, maxf(12.0, size.x - 156.0)),
-			clampf(ground.y - 65.0 if above else ground.y + 11.0, 12.0, maxf(12.0, size.y - 66.0)))
+		card.position = Vector2(clampf(ground.x - 71.0, 16.0, maxf(16.0, size.x - 160.0)),
+			clampf(ground.y - 66.0 if above else ground.y + 12.0, 16.0, maxf(16.0, size.y - 68.0)))
 	_update_sprite()
 	_update_nearby()
 	queue_redraw()
@@ -235,7 +239,7 @@ func _key_down(letter: Key, arrow: Key) -> bool:
 
 func _update_nearby() -> void:
 	var player := _screen_point(_place)
-	var closest := 68.0
+	var closest := 102.0
 	var nearby := ""
 	for stop in _entries:
 		var id := str(stop["id"])
@@ -245,6 +249,10 @@ func _update_nearby() -> void:
 		if distance < closest:
 			closest = distance
 			nearby = id
+	if nearby.is_empty() and not _walking_to_point and not _travel_id.is_empty():
+		var target_stop := _entry(_travel_id)
+		if not target_stop.is_empty() and player.distance_to(_screen_point(target_stop["anchor"])) < 145.0:
+			nearby = _travel_id
 	var last := _nearby_id
 	_nearby_id = nearby
 	_interact.visible = not nearby.is_empty()
@@ -252,10 +260,12 @@ func _update_nearby() -> void:
 		return
 	if nearby != last:
 		_interact.text = "进入%s  [E]" % _entry(nearby)["title"]
-		_interact.size = Vector2(170, 42)
+		_interact.size = Vector2(176, 44)
 	var stop_at := _screen_point(_entry(nearby)["anchor"])
-	var x := clampf(stop_at.x - _interact.size.x * 0.5, 12.0, maxf(12.0, size.x - _interact.size.x - 12.0))
-	_interact.position = Vector2(x, clampf(stop_at.y - 174.0, 12.0, maxf(12.0, size.y - 54.0)))
+	var x_shift := 62.0 if nearby == "station1" else 0.0
+	var x := clampf(stop_at.x - _interact.size.x * 0.5 + x_shift, 16.0, maxf(16.0, size.x - _interact.size.x - 16.0))
+	var y_offset := 228.0 if nearby == "station1" else 196.0
+	_interact.position = Vector2(x, clampf(stop_at.y - y_offset, 16.0, maxf(16.0, size.y - 58.0)))
 
 
 func _interact_with_nearby() -> void:
@@ -266,10 +276,10 @@ func _interact_with_nearby() -> void:
 
 
 func _update_sprite() -> void:
-	var height := clampf(_picture.size.y * 0.16, 84.0, 124.0)
+	var height := clampf(_picture.size.y * 0.205, 104.0, 146.0)
 	if _npc_chen != null:
 		var chen_foot := _screen_point(CHEN_ANCHOR)
-		var chen_h := height * 1.12
+		var chen_h := height * 1.06
 		var chen_w := chen_h * float(CHEN_NPC.get_width()) / float(CHEN_NPC.get_height())
 		_npc_chen.size = Vector2(chen_w, chen_h)
 		_npc_chen.position = Vector2(chen_foot.x - chen_w * 0.5, chen_foot.y - chen_h)
