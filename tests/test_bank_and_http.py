@@ -283,6 +283,82 @@ class HttpTests(unittest.TestCase):
             self.assertGreater(count, 0)
             self.assertTrue(has_tok)
 
+    def test_teacher_l10_style_endpoints_and_reset_backup(self):
+        _, lg = self._req("POST", "/api/login", {"classId": "601", "studentId": "test-601-01"})
+        tok = lg["token"]
+        self._req("POST", "/api/hint", {"station": "station1", "misses": 1}, token=tok)
+        code, ov = self._req("GET", "/api/teacher/overview?class_id=601")
+        self.assertEqual(code, 200)
+        self.assertTrue(ov["ok"])
+        self.assertEqual(ov["overview"]["denominator"], 51)
+        self.assertGreaterEqual(ov["overview"]["logged_in"], 1)
+        self.assertGreaterEqual(ov["overview"]["relic_uses"], 1)
+        self.assertEqual(ov["overview"]["relic_by_station"]["s1"], 1)
+
+        code, st = self._req("GET", "/api/teacher/students?class_id=601&support=assisted")
+        self.assertEqual(code, 200)
+        self.assertGreaterEqual(st["count"], 1)
+        self.assertEqual(st["students"][0]["student_id"], "test-601-01")
+
+        code, ans = self._req("GET", "/api/teacher/answers")
+        self.assertEqual(code, 200)
+        self.assertEqual(len(ans["items"]), 20)
+
+        code, reset = self._req("POST", "/api/teacher/reset-students", {"student_ids": ["test-601-01"]})
+        self.assertEqual(code, 200)
+        self.assertTrue(reset["ok"])
+        self.assertEqual(reset["reset_count"], 1)
+        backup_file = Path(self.data_dir) / "backups" / reset["backup"]
+        self.assertTrue(backup_file.is_file())
+
+        _, st_after = self._req("GET", "/api/teacher/students?class_id=601&support=assisted")
+        self.assertEqual(st_after["count"], 0)
+
+    def test_gzip_etag_and_55_concurrent_clients(self):
+        import urllib.error
+        import urllib.request
+        from concurrent.futures import ThreadPoolExecutor
+        from server import warm_gzip
+
+        warm_gzip()
+        req = urllib.request.Request(self._url("/index.wasm"), headers={"Accept-Encoding": "gzip"})
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            self.assertEqual(resp.status, 200)
+            self.assertEqual(resp.headers.get("Content-Encoding"), "gzip")
+            etag = resp.headers.get("ETag")
+            self.assertTrue(etag)
+            body = resp.read()
+            # 37.68MB raw wasm should be ~9.65MB gzipped (< 15MB)
+            self.assertLess(len(body), 15 * 1024 * 1024)
+
+        req304 = urllib.request.Request(
+            self._url("/index.wasm"),
+            headers={"Accept-Encoding": "gzip", "If-None-Match": etag},
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(req304, timeout=5)
+        self.assertEqual(ctx.exception.code, 304)
+
+        def client_open(_i: int):
+            total_bytes = 0
+            for path in ("/", "/index.js", "/index.wasm", "/api/config", "/api/roster?classId=601"):
+                r = urllib.request.Request(self._url(path), headers={"Accept-Encoding": "gzip"})
+                with urllib.request.urlopen(r, timeout=20) as resp:
+                    if resp.status != 200:
+                        return False, 0
+                    total_bytes += len(resp.read())
+            return True, total_bytes
+
+        t0 = time.monotonic()
+        with ThreadPoolExecutor(max_workers=55) as pool:
+            results = list(pool.map(client_open, range(55)))
+        elapsed = time.monotonic() - t0
+        self.assertEqual(len(results), 55)
+        for ok, nbytes in results:
+            self.assertTrue(ok)
+            self.assertGreater(nbytes, 5 * 1024 * 1024)
+        sys.stderr.write(f"[55-client bench] 55 concurrent full opens finished in {elapsed:.2f}s\n")
+
     def test_formal_roster_counts_if_present(self):
         path = Path(__file__).resolve().parents[1] / "private" / "roster.json"
         if path.is_file():

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import io
 import json
 import os
 import re
 import socket
 import sys
+import threading
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -24,6 +26,73 @@ STATIC = ROOT / "static"
 GODOT_EXPORT = ROOT / "godot" / "export" / "web"
 # 禁课堂端口；也不占曾用课堂服务
 FORBIDDEN_PORTS = {8797, 8809, 8766, 8878, 8782, 8830, 8829}
+GZIP_EXTS = {".wasm", ".js", ".css", ".html", ".svg", ".json"}
+_ASSET_CACHE_LOCK = threading.Lock()
+_ASSET_CACHE: dict[str, tuple[int, int, str, bytes]] = {}
+_CHUNK_SIZE = 131072  # 128 KB streaming chunks
+
+
+def ensure_gzip(path: Path) -> Path | None:
+    if not path.is_file() or path.suffix.lower() not in GZIP_EXTS:
+        return None
+    gz = path.with_name(path.name + ".gz")
+    try:
+        st = path.stat()
+        if st.st_size < 1024:
+            return None
+        if gz.is_file() and gz.stat().st_mtime >= st.st_mtime and gz.stat().st_size > 0:
+            return gz if gz.stat().st_size < int(st.st_size * 0.95) else None
+        tmp = gz.with_name(gz.name + ".tmp")
+        with path.open("rb") as fin, gzip.open(tmp, "wb", compresslevel=6) as fout:
+            while True:
+                buf = fin.read(262144)
+                if not buf:
+                    break
+                fout.write(buf)
+        os.replace(tmp, gz)
+        if gz.stat().st_size >= int(st.st_size * 0.95):
+            try:
+                gz.unlink()
+            except OSError:
+                pass
+            return None
+        return gz
+    except OSError:
+        return None
+
+
+def warm_gzip() -> None:
+    for base in (GODOT_EXPORT, STATIC):
+        if not base.is_dir():
+            continue
+        for p in base.rglob("*"):
+            if not p.is_file():
+                continue
+            ext = p.suffix.lower()
+            if ext in GZIP_EXTS:
+                gz = ensure_gzip(p)
+                if gz is not None and gz.is_file():
+                    _cached_bytes(gz)
+            elif ext == ".pck":
+                _cached_bytes(p)
+
+
+def _cached_bytes(path: Path) -> tuple[str, bytes]:
+    st = path.stat()
+    key = str(path)
+    mtime_ns = st.st_mtime_ns
+    size = st.st_size
+    with _ASSET_CACHE_LOCK:
+        hit = _ASSET_CACHE.get(key)
+        if hit and hit[0] == mtime_ns and hit[1] == size:
+            return hit[2], hit[3]
+    data = path.read_bytes()
+    etag = f'"{size:x}-{mtime_ns:x}"'
+    # Cache files up to 20MB in shared read-only memory so 55 concurrent clients share 1 buffer.
+    if size <= 20 * 1024 * 1024:
+        with _ASSET_CACHE_LOCK:
+            _ASSET_CACHE[key] = (mtime_ns, size, etag, data)
+    return etag, data
 
 
 def public_config(test_mode: bool) -> dict:
@@ -65,6 +134,7 @@ def _json_bytes(payload) -> bytes:
 
 
 class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
     app: Application
 
     def log_message(self, fmt, *args):
@@ -82,7 +152,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _write_bytes(self, data: bytes) -> None:
         try:
-            self.wfile.write(data)
+            mv = memoryview(data)
+            for off in range(0, len(mv), _CHUNK_SIZE):
+                self.wfile.write(mv[off : off + _CHUNK_SIZE])
         except (BrokenPipeError, ConnectionResetError):
             pass
 
@@ -96,10 +168,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self._write_bytes(data)
 
-    def send_file(self, path: Path, ctype: str | None = None):
+    def send_file(self, path: Path, ctype: str | None = None, head_only: bool = False):
         if not path.is_file():
             return self.send_json(404, {"error": "not found"})
-        size = path.stat().st_size
+        ext = path.suffix.lower()
         guess = ctype or {
             ".html": "text/html; charset=utf-8",
             ".js": "application/javascript; charset=utf-8",
@@ -119,53 +191,116 @@ class Handler(BaseHTTPRequestHandler):
             ".otf": "font/otf",
             ".mp4": "video/mp4",
             ".ogv": "video/ogg",
-        }.get(path.suffix.lower(), "application/octet-stream")
+        }.get(ext, "application/octet-stream")
         range_header = self.headers.get("Range")
-        if range_header and size > 0:
-            m = re.match(r"bytes=(\d*)-(\d*)", range_header.strip())
-            if m:
-                start_s, end_s = m.group(1), m.group(2)
-                start = int(start_s) if start_s else 0
-                end = int(end_s) if end_s else size - 1
-                if not start_s and end_s:
-                    start = max(0, size - int(end_s))
-                    end = size - 1
-                if start >= size or start > end:
-                    self.send_response(416)
-                    self.send_header("Content-Range", f"bytes */{size}")
+        if range_header:
+            size = path.stat().st_size
+            if size > 0:
+                m = re.match(r"bytes=(\d*)-(\d*)", range_header.strip())
+                if m:
+                    start_s, end_s = m.group(1), m.group(2)
+                    start = int(start_s) if start_s else 0
+                    end = int(end_s) if end_s else size - 1
+                    if not start_s and end_s:
+                        start = max(0, size - int(end_s))
+                        end = size - 1
+                    if start >= size or start > end:
+                        self.send_response(416)
+                        self.send_header("Content-Range", f"bytes */{size}")
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                        return
+                    end = min(end, size - 1)
+                    length = end - start + 1
+                    with path.open("rb") as f:
+                        f.seek(start)
+                        chunk = f.read(length)
+                    self.send_response(206)
+                    self.send_header("Content-Type", guess)
+                    self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                    self.send_header("Content-Length", str(len(chunk)))
+                    self.send_header("Cache-Control", "public, max-age=3600")
                     self.end_headers()
+                    if not head_only:
+                        self._write_bytes(chunk)
                     return
-                end = min(end, size - 1)
-                length = end - start + 1
-                with path.open("rb") as f:
-                    f.seek(start)
-                    chunk = f.read(length)
-                self.send_response(206)
-                self.send_header("Content-Type", guess)
-                self.send_header("Accept-Ranges", "bytes")
-                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
-                self.send_header("Content-Length", str(len(chunk)))
-                if path.suffix.lower() in {".wasm", ".pck", ".js", ".mp4"}:
-                    self.send_header("Cache-Control", "no-cache")
-                self.end_headers()
-                self._write_bytes(chunk)
-                return
-        data = path.read_bytes()
+
+        accept_enc = (self.headers.get("Accept-Encoding") or "").lower()
+        use_gz = False
+        serve_path = path
+        if "gzip" in accept_enc and ext in GZIP_EXTS:
+            gz_path = ensure_gzip(path)
+            if gz_path is not None and gz_path.is_file():
+                serve_path = gz_path
+                use_gz = True
+
+        st = serve_path.stat()
+        etag = f'"{st.st_size:x}-{st.st_mtime_ns:x}{"-gz" if use_gz else ""}"'
+        inm = (self.headers.get("If-None-Match") or "").strip()
+        cache_ctrl = "public, no-cache" if ext == ".html" else "public, max-age=3600"
+        if inm and (inm == etag or inm == "*"):
+            self.send_response(304)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", cache_ctrl)
+            if use_gz:
+                self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+
+        _, data = _cached_bytes(serve_path)
         self.send_response(200)
         self.send_header("Content-Type", guess)
         self.send_header("Accept-Ranges", "bytes")
+        self.send_header("ETag", etag)
+        self.send_header("Cache-Control", cache_ctrl)
+        if use_gz:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(data)))
-        if path.suffix.lower() in {".wasm", ".pck", ".js", ".mp4"}:
-            self.send_header("Cache-Control", "no-cache")
         # Cross-origin isolation off for older Chrome (Win7) compatibility.
         self.end_headers()
-        self._write_bytes(data)
+        if not head_only:
+            self._write_bytes(data)
+
+    def do_HEAD(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+        try:
+            if path == "/":
+                index = GODOT_EXPORT / "index.html"
+                return self.send_file(index if index.is_file() else (STATIC / "student.html"), head_only=True)
+            if path in {"/teacher", "/teacher/", "/teacher/index.html"}:
+                return self.send_file(STATIC / "teacher.html", head_only=True)
+            if path in {"/teacher/test.html", "/teacher/answers"}:
+                return self.send_file(STATIC / "teacher_test.html", head_only=True)
+            if path.startswith("/static/"):
+                return self.send_file(STATIC / path[len("/static/") :], head_only=True)
+            if path.startswith("/assets/"):
+                candidate = (ROOT / "godot" / path.lstrip("/")).resolve()
+                base = (ROOT / "godot" / "assets").resolve()
+                if str(candidate).startswith(str(base)) and candidate.is_file():
+                    return self.send_file(candidate, head_only=True)
+            rel = path.lstrip("/")
+            for base in (GODOT_EXPORT, STATIC):
+                candidate = (base / rel).resolve()
+                if str(candidate).startswith(str(base.resolve())) and candidate.is_file():
+                    return self.send_file(candidate, head_only=True)
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        except Exception:
+            self.send_response(500)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
     def do_OPTIONS(self):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Token, Authorization")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Content-Length", "0")
         self.end_headers()
 
     def do_GET(self):
@@ -204,8 +339,52 @@ class Handler(BaseHTTPRequestHandler):
                 )
             if path == "/api/teacher" or path == "/api/teacher.json":
                 return self.send_json(200, self._teacher_payload())
-            if path == "/api/teacher.csv":
-                return self.send_json(200, self._teacher_csv().encode(), "text/csv; charset=utf-8")
+            if path == "/api/teacher/overview":
+                class_id = (qs.get("class_id") or qs.get("classId") or [""])[0]
+                return self.send_json(200, {"ok": True, "overview": app.store.teacher_overview(class_id)})
+            if path == "/api/teacher/students":
+                res = app.store.teacher_students(
+                    class_id=(qs.get("class_id") or qs.get("classId") or [""])[0],
+                    name=(qs.get("name") or [""])[0],
+                    goal=(qs.get("goal") or [""])[0],
+                    evidence=(qs.get("evidence") or ["all"])[0],
+                    support=(qs.get("support") or ["all"])[0],
+                    status=(qs.get("status") or ["all"])[0],
+                    band=(qs.get("band") or ["all"])[0],
+                )
+                return self.send_json(200, {"ok": True, "count": res["count"], "students": res["students"]})
+            if path == "/api/teacher/answers":
+                import bank
+                items = [
+                    {
+                        "id": q["id"],
+                        "code": q.get("code"),
+                        "tier": q.get("tier"),
+                        "type": q.get("type"),
+                        "goal": q.get("goal"),
+                        "prompt": q.get("prompt"),
+                        "answer": q.get("answer"),
+                        "explain": q.get("explain"),
+                        "misconception": q.get("misconception"),
+                    }
+                    for q in bank.BANK
+                ]
+                return self.send_json(200, {"ok": True, "items": items})
+            if path == "/api/teacher.csv" or path == "/api/teacher/export.csv":
+                class_id = (qs.get("class_id") or qs.get("classId") or [""])[0]
+                csv_text = self._teacher_csv(class_id)
+                data = ("\ufeff" + csv_text).encode("utf-8") if path == "/api/teacher/export.csv" else csv_text.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                if path == "/api/teacher/export.csv":
+                    fname = f"g6l11_{class_id or 'all'}.csv"
+                    self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Lesson", "g6l11")
+                self.end_headers()
+                self._write_bytes(data)
+                return
             if path == "/api/state":
                 sid = app.store.auth(self._token())
                 return self.send_json(200, app.store.public_state(sid))
@@ -225,8 +404,14 @@ class Handler(BaseHTTPRequestHandler):
                         "reviewStatus": "draft_pending_independent_review",
                     },
                 )
-            if path in {"/teacher", "/teacher/"}:
+            if path in {"/teacher", "/teacher/", "/teacher/index.html"}:
                 return self.send_file(STATIC / "teacher.html")
+            if path in {"/teacher/test.html", "/teacher/answers"}:
+                return self.send_file(STATIC / "teacher_test.html")
+            if path == "/teacher/teacher.css":
+                return self.send_file(STATIC / "teacher.css")
+            if path == "/teacher/teacher.js":
+                return self.send_file(STATIC / "teacher.js")
             if path in {"/reward-pending", "/reward-pending/", "/reward", "/reward/"}:
                 # 奖励壳未对齐：只给说明页，不提供未对齐可玩成品
                 return self.send_file(STATIC / "reward_pending.html")
@@ -300,11 +485,18 @@ class Handler(BaseHTTPRequestHandler):
                 sid = app.store.auth(self._token())
                 return self.send_json(200, app.store.redeem(sid, body.get("itemId") or ""))
             if path == "/api/teacher/exam-close":
-                class_id = str(body.get("classId") or "")
+                class_id = str(body.get("class_id") or body.get("classId") or "")
                 if class_id not in CLASS_COUNTS:
                     return self.send_json(400, {"error": "unknown class"})
-                app.store.set_class_exam(class_id, bool(body.get("closed")))
-                return self.send_json(200, {"ok": True, "classId": class_id, "closed": bool(body.get("closed"))})
+                closed = bool(body.get("closed"))
+                app.store.set_class_exam(class_id, closed)
+                return self.send_json(200, {"ok": True, "class_id": class_id, "classId": class_id, "closed": closed})
+            if path == "/api/teacher/reset-students":
+                ids = body.get("student_ids") or body.get("studentIds") or []
+                if not isinstance(ids, list) or not ids:
+                    return self.send_json(400, {"error": "student_ids required"})
+                res = app.store.reset_students(ids)
+                return self.send_json(200, res)
             return self.send_json(404, {"error": "not found"})
         except ValueError as e:
             return self.send_json(400, {"error": str(e)})
@@ -325,8 +517,10 @@ class Handler(BaseHTTPRequestHandler):
             "at": now(),
         }
 
-    def _teacher_csv(self) -> str:
+    def _teacher_csv(self, class_id: str = "") -> str:
         rows = self.app.store.overview()
+        if class_id and class_id in CLASS_COUNTS:
+            rows = [r for r in rows if r.get("classId") == class_id]
         headers = [
             "classId",
             "displayName",
@@ -403,6 +597,7 @@ def bind_port(requested: int) -> int:
 class LessonHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 128
 
 
 def make_server(app: Application, host: str, port: int) -> ThreadingHTTPServer:
@@ -425,6 +620,7 @@ def main():
     formal = os.environ.get("G6L11_FORMAL", "0") in {"1", "true", "yes"}
     if formal and test_mode:
         raise SystemExit("refuse formal roster while G6L11_TEST_MODE=1")
+    warm_gzip()
     app = Application(data_dir, test_mode=test_mode, formal=formal)
     httpd = make_server(app, host, port)
     real = httpd.server_address[1]

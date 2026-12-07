@@ -1,59 +1,316 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>第11课教师大屏 · 通过反馈知效果</title>
-  <link rel="stylesheet" href="/static/teacher.css">
+  <title>第11课教师观察与教学诊断大屏 · 通过反馈知效果</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/teacher.css?v=20261207">
 </head>
 <body>
-  <header>
-    <div class="title-row">
-      <h1>第11课 · 通过反馈知效果</h1>
-      <span class="badge">免密 · 尚未可上课</span>
+  <header class="top">
+    <div class="brand">
+      <div class="brand-badges">
+        <span class="pill-lesson">六年级第11课《通过反馈知效果》</span>
+        <span class="pill-live"><i class="live-dot"></i><span id="modeLabel">全年级</span></span>
+        <span class="sync-text" id="updated">等待同步</span>
+      </div>
+      <h1>教室观察与教学诊断大屏</h1>
     </div>
-    <p class="note">达标线／法宝为推荐待审。学生端无本入口、不显示未完成人数。缺考不作 0。</p>
-    <div id="overview" class="overview"></div>
+    <div class="header-controls">
+      <label class="inline-select">
+        <span>班级视角</span>
+        <select id="classSelect" aria-label="查看班级">
+          <option value="">全年级</option>
+        </select>
+      </label>
+      <span id="assessmentState" class="assessment-unknown">考核状态：获取中</span>
+      <div class="btn-group">
+        <button type="button" id="openExam" class="btn-ghost">开放考核</button>
+        <button type="button" id="closeExam" class="btn-ghost warn">关闭考核</button>
+      </div>
+      <div class="btn-group">
+        <a class="btn-accent" href="/" target="_blank" rel="noopener">打开学生端</a>
+        <a class="btn-ghost" href="/teacher/test.html">20题答案</a>
+        <a class="btn-ghost" id="exportCsvBtn" href="/api/teacher/export.csv">导出 CSV</a>
+        <button type="button" id="refreshBtn" class="refresh-btn">刷新</button>
+      </div>
+    </div>
   </header>
-  <section class="filters">
-    <label>班级 <select id="f-class"><option value="">全部</option><option>601</option><option>602</option><option>603</option><option>604</option><option>605</option><option>606</option></select></label>
-    <label>姓名 <input id="f-name" type="text" placeholder="姓名"></label>
-    <label>成绩
-      <select id="f-score">
-        <option value="">全部</option>
-        <option value="pass">已达标</option>
-        <option value="reward">奖励资格</option>
-        <option value="fail">已考未达标</option>
-        <option value="absent">未考</option>
-      </select>
-    </label>
-    <button type="button" id="reload">刷新</button>
-    <a id="csv" href="/api/teacher.csv">导出 CSV</a>
-    <a class="muted" href="/reward-pending">奖励说明（兑换关闭）</a>
-  </section>
-  <div class="legend">
-    <span><i class="dot ok"></i>站过</span>
-    <span><i class="dot no"></i>未过</span>
-    <span><i class="dot abs"></i>未考</span>
+
+  <main>
+    <div id="notice" role="status" aria-live="polite"></div>
+
+    <!-- 一、课堂关键指标 -->
+    <section aria-labelledby="overviewHeading">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">课堂推进概览（固定官方名单分母 · 自动过滤访客测试号）</p>
+          <h2 id="overviewHeading">当前班级</h2>
+        </div>
+        <p id="overviewNote">班级固定分母：<strong id="overviewDenom">—</strong> 人 · 下方筛选不影响顶部分母</p>
+      </div>
+
+      <div class="kpis kpis-5" id="kpis">
+        <article class="kpi kpi-entered">
+          <div class="kpi-top"><span>已登录进入</span><em id="kpiEnteredPct">—</em></div>
+          <strong id="kpiEntered">—</strong>
+          <div class="kpi-bar"><i id="kpiEnteredBar" style="width:0%"></i></div>
+          <small id="kpiEnteredSub">占固定名单 —</small>
+        </article>
+        <article class="kpi kpi-stations">
+          <div class="kpi-top"><span>三站探索全过</span><em id="kpiStationsPct">—</em></div>
+          <strong id="kpiStations">—</strong>
+          <div class="kpi-bar"><i id="kpiStationsBar" style="width:0%"></i></div>
+          <small id="kpiStationsSub">S1 0 · S2 0 · S3 0</small>
+        </article>
+        <article class="kpi kpi-pass">
+          <div class="kpi-top"><span>基础首答达标</span><em id="kpiPassPct">—</em></div>
+          <strong id="kpiPass">—</strong>
+          <div class="kpi-bar"><i id="kpiPassBar" style="width:0%"></i></div>
+          <small id="kpiPassSub">≥13/16 且 G1–G3 过半</small>
+        </article>
+        <article class="kpi kpi-avg">
+          <div class="kpi-top">
+            <span id="kpiAvgLabel">首答平均分</span>
+            <span class="seg seg-xs" role="group" aria-label="均分口径">
+              <button type="button" data-score-kind="first" class="on">首答</button>
+              <button type="button" data-score-kind="latest">最近</button>
+            </span>
+          </div>
+          <strong id="kpiAvg">—</strong>
+          <div class="kpi-bar"><i id="kpiAvgBar" style="width:0%"></i></div>
+          <small id="kpiAvgSub">满分 16 · 已提交 0 人</small>
+        </article>
+        <article class="kpi kpi-relic">
+          <div class="kpi-top"><span>法宝与支架支持</span><em id="kpiAssistedPct">—</em></div>
+          <strong id="kpiRelics">—</strong>
+          <div class="kpi-bar"><i id="kpiRelicsBar" style="width:0%"></i></div>
+          <small id="kpiRelicsSub">人均 0 次 · 含支持 0 人</small>
+        </article>
+      </div>
+    </section>
+
+    <!-- 二、重点关注与可视化诊断 -->
+    <section class="viz-layout" aria-label="重难点与教学诊断可视化">
+      <article class="card viz viz-focus">
+        <div class="viz-head">
+          <div>
+            <p class="eyebrow">课堂讲评核心重点</p>
+            <h3>学习目标达成（G1–G3）与高频错题诊断</h3>
+          </div>
+          <span class="focus-pill">首答诊断口径</span>
+        </div>
+
+        <div class="focus-split">
+          <div class="focus-col">
+            <h4 class="sub-head">三维目标过半率与重难点覆盖</h4>
+            <div id="goalsChart" class="goal-list"></div>
+          </div>
+          <div class="focus-col">
+            <h4 class="sub-head">高频错题 Top 5 与典型误解</h4>
+            <div id="miscChart" class="bar-list"></div>
+            <div id="miscTags" class="misc-tags"></div>
+            <p class="hint" id="miscHint">仅统计正式名单学生首答提交；暂无交卷前不编造分布。</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="card viz viz-funnel">
+        <div class="viz-head">
+          <div>
+            <p class="eyebrow">课堂进度分布</p>
+            <h3>到课占比与三站探究推进</h3>
+          </div>
+          <span class="focus-pill teal" id="absentNote">固定分母统计</span>
+        </div>
+        <div class="donut-station-grid">
+          <div class="donut-box">
+            <svg id="donut" viewBox="0 0 180 180" role="img" aria-label="到课进入情况环形图"></svg>
+            <ul class="legend" id="donutLegend"></ul>
+          </div>
+          <div class="funnel-box">
+            <h4 class="sub-head">三站关卡通过人数</h4>
+            <div id="stationsChart" class="bar-list"></div>
+            <p class="hint" id="relicDistNote">法宝分站：—</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="card viz viz-scores">
+        <div class="viz-head">
+          <div>
+            <p class="eyebrow">分层成绩画像</p>
+            <h3>基础成绩区间分布</h3>
+          </div>
+          <span class="seg" role="group" aria-label="成绩分布口径">
+            <button type="button" data-score-kind="first" class="on">首次作答</button>
+            <button type="button" data-score-kind="latest">最近作答</button>
+          </span>
+        </div>
+        <div id="scoresChart" class="bar-list"></div>
+        <p class="hint" id="scoreHint">区间占比基于已提交人数；尚无提交记录单列，不计 0 分。</p>
+      </article>
+
+      <article class="card viz ranking-card">
+        <div class="viz-head">
+          <div>
+            <p class="eyebrow">正向激励榜</p>
+            <h3>探索达标先锋榜 <span class="hint-inline">达标 → 首答分 → 三站</span></h3>
+          </div>
+        </div>
+        <div class="rank-head">
+          <span class="rank-no">#</span>
+          <span class="rank-name">姓名 · 班级</span>
+          <span class="rank-stars">首答分</span>
+          <span class="rank-score">三站 / 状态</span>
+        </div>
+        <ol id="ranking" class="ranking"></ol>
+      </article>
+    </section>
+
+    <!-- 三、学生明细、全字段排序与数据重置 -->
+    <section class="card table-section" aria-labelledby="tableHeading">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">过程证据审计与学生数据重置（点击任意列标题可升/降序排列）</p>
+          <h2 id="tableHeading">学生课堂明细表</h2>
+        </div>
+        <div class="table-top-actions">
+          <span class="filter-count" id="filterCount">筛选 <b>0</b> / 0 人</span>
+          <span class="selected-badge" id="selectedBadge">已勾选 <b>0</b> 人</span>
+          <button type="button" id="batchResetBtn" class="btn-danger" disabled>重置已选学生 (0)</button>
+          <button type="button" id="clearSelectBtn" class="btn-ghost sm" disabled>清空勾选</button>
+        </div>
+      </div>
+
+      <div class="filter-grid l10" aria-label="组合筛选">
+        <label>班级
+          <select id="filterClass"><option value="">全年级</option></select>
+        </label>
+        <label>姓名／学号
+          <input id="filterName" type="search" placeholder="输入姓名或学号" autocomplete="off">
+        </label>
+        <label>目标诊断
+          <select id="filterGoal">
+            <option value="">全部目标</option>
+            <option value="G1">G1 未过半</option>
+            <option value="G2">G2 未过半</option>
+            <option value="G3">G3 未过半</option>
+          </select>
+        </label>
+        <label>站点证据
+          <select id="filterEvidence">
+            <option value="all">全部</option>
+            <option value="complete">三站齐全</option>
+            <option value="incomplete">部分探索</option>
+            <option value="missing">尚无记录</option>
+          </select>
+        </label>
+        <label>概念支持
+          <select id="filterSupport">
+            <option value="all">全部方式</option>
+            <option value="independent">独立完成</option>
+            <option value="assisted">含支架/法宝</option>
+          </select>
+        </label>
+        <label>考核状态
+          <select id="filterStatus">
+            <option value="all">全部</option>
+            <option value="tested">已提交</option>
+            <option value="untested">暂未提交</option>
+            <option value="passed">最近达标</option>
+            <option value="failed">最近待加强</option>
+          </select>
+        </label>
+        <label>首答区间
+          <select id="filterBand">
+            <option value="all">全部区间</option>
+            <option value="pass">13–16 达标</option>
+            <option value="mid">10–12 待加强</option>
+            <option value="low">0–9 重点关注</option>
+          </select>
+        </label>
+        <button type="button" id="clearFiltersBtn" class="btn-ghost">清空筛选</button>
+      </div>
+
+      <div class="sort-row">
+        <span class="sort-summary" id="sortSummary">当前排序：默认按班级＋学号</span>
+        <div class="quick-sorts" aria-label="快捷排序">
+          <button type="button" class="qsort-btn" data-qsort="student_id:asc">学号 ↑</button>
+          <button type="button" class="qsort-btn" data-qsort="first_score:desc">首答高→低</button>
+          <button type="button" class="qsort-btn" data-qsort="first_score:asc">首答低→高</button>
+          <button type="button" class="qsort-btn" data-qsort="station_count:desc">三站进度 ↓</button>
+          <button type="button" class="qsort-btn" data-qsort="relics:desc">法宝次数 ↓</button>
+          <button type="button" class="qsort-btn" data-qsort="last_active:desc">最近活跃 ↓</button>
+          <button type="button" id="clearSort" class="text-button">恢复默认排序</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-check"><input type="checkbox" id="selectPageAll" aria-label="全选当前页学生" title="全选当前页学生"></th>
+              <th><button type="button" data-sort="student_id">学号</button></th>
+              <th><button type="button" data-sort="name">姓名</button></th>
+              <th><button type="button" data-sort="entered">登录</button></th>
+              <th><button type="button" data-sort="s1">S1</button></th>
+              <th><button type="button" data-sort="s2">S2</button></th>
+              <th><button type="button" data-sort="s3">S3</button></th>
+              <th><button type="button" data-sort="station_count">三站</button></th>
+              <th><button type="button" data-sort="relics">法宝</button></th>
+              <th><button type="button" data-sort="first_score">首答</button></th>
+              <th><button type="button" data-sort="recent_score">最近</button></th>
+              <th><button type="button" data-sort="challenge_score">挑战</button></th>
+              <th><button type="button" data-sort="passed">达标／态</button></th>
+              <th><button type="button" data-sort="last_active">最近活跃</button></th>
+              <th class="col-ops">操作（证据／重置）</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+
+      <div class="pager">
+        <label class="page-size-pick">每页
+          <select id="pageSizeSelect" aria-label="每页显示人数">
+            <option value="25">25 人</option>
+            <option value="40" selected>40 人</option>
+            <option value="60">60 人</option>
+            <option value="100">100 人</option>
+          </select>
+        </label>
+        <button type="button" class="secondary" id="prevPage">上一页</button>
+        <span id="pageLabel">第 1 / 1 页</span>
+        <button type="button" class="secondary" id="nextPage">下一页</button>
+      </div>
+
+      <p class="hint" id="ruleFootnote">
+        达标口径：基础 ≥13/16 且 G1≥3/5、G2≥3/5、G3≥3/6（挑战只加分，不影响达标）；整课通关法宝 5 次。
+        学生端无本入口、大屏不显示未完成人数；每 15 秒自动刷新并保留当前筛选、勾选、排序与展开项；重置数据前会自动备份快照。
+      </p>
+    </section>
+  </main>
+
+  <!-- 重置确认弹窗（防误触） -->
+  <div id="resetModal" class="modal-mask" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <span class="modal-badge">数据重置确认</span>
+        <button type="button" id="resetModalClose" class="modal-x" aria-label="关闭">×</button>
+      </div>
+      <h3 id="resetModalTitle">确认重置所选学生的课堂数据？</h3>
+      <p class="modal-desc">重置前系统会自动备份课堂快照。确认后将清空以下同学的三站完成记录、过程证据、法宝使用与考核答卷；学生端浏览器如仍停留在旧页面，请刷新页面后重新登录。</p>
+      <div id="resetModalList" class="modal-stu-list"></div>
+      <div class="modal-foot">
+        <button type="button" id="resetCancelBtn" class="btn-ghost">取消</button>
+        <button type="button" id="resetConfirmBtn" class="btn-danger strong">确认清空以上记录</button>
+      </div>
+    </div>
   </div>
-  <table id="grid">
-    <thead>
-      <tr>
-        <th data-key="classId">班</th>
-        <th data-key="displayName">姓名</th>
-        <th data-key="s1">S1</th>
-        <th data-key="s2">S2</th>
-        <th data-key="s3">S3</th>
-        <th data-key="baseSort">基础</th>
-        <th data-key="challengeSort">挑战</th>
-        <th data-key="knowledgePassed">达标</th>
-        <th data-key="rewardEligible">奖励</th>
-        <th data-key="hintUsed">法宝</th>
-        <th data-key="latestAt">完卷</th>
-      </tr>
-    </thead>
-    <tbody></tbody>
-  </table>
-  <script src="/static/teacher.js"></script>
+
+  <script src="/static/teacher.js?v=20261207"></script>
 </body>
 </html>

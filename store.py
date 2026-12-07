@@ -42,6 +42,9 @@ def default_state() -> dict:
         "rewardProgress": {"gate": 0, "completed": False},
         "introSeen": False,
         "guest": False,
+        "loggedIn": False,
+        "lastActiveAt": None,
+        "hintByStation": {},
     }
 
 
@@ -85,6 +88,10 @@ class Store:
                         body TEXT NOT NULL,
                         at TEXT NOT NULL
                     );
+                    CREATE TABLE IF NOT EXISTS settings (
+                        key TEXT PRIMARY KEY,
+                        body TEXT NOT NULL
+                    );
                     """
                 )
                 conn.commit()
@@ -115,16 +122,21 @@ class Store:
                 if not identity or identity["classId"] != class_id:
                     raise ValueError("unknown student")
             state = self.load(identity["id"])
+            ts = now()
+            state["loggedIn"] = True
+            state["lastActiveAt"] = ts
+            if class_id in self._exam_closed_set():
+                state["examClosedByTeacher"] = True
             if identity.get("guest"):
                 state["guest"] = True
                 state["displayName"] = identity["name"]
-                self._save(identity["id"], state)
+            self._save(identity["id"], state)
             token = uuid.uuid4().hex
             conn = self._conn()
             try:
                 conn.execute(
                     "INSERT INTO sessions(token,student_id,at) VALUES(?,?,?)",
-                    (token, identity["id"], now()),
+                    (token, identity["id"], ts),
                 )
                 conn.commit()
             finally:
@@ -266,6 +278,8 @@ class Store:
         with self._lock:
             state = self.load(student_id)
             state["introSeen"] = True
+            state["loggedIn"] = True
+            state["lastActiveAt"] = now()
             self._save(student_id, state)
             self._log(student_id, "intro", {"seen": True})
             return self.public_state(student_id)
@@ -280,12 +294,15 @@ class Store:
                 if not state["stations"][prev]["passed"] or not state["stations"][prev]["verified"]:
                     raise ValueError("previous station not verified")
             result = evaluate(station, payload)
+            ts = now()
+            state["loggedIn"] = True
+            state["lastActiveAt"] = ts
             slot = state["stations"][station]
             slot["payload"] = payload
             slot["evidence"] = result["evidence"]
             slot["passed"] = result["passed"]
             slot["verified"] = result["passed"]
-            slot["at"] = now() if result["passed"] else slot.get("at")
+            slot["at"] = ts if result["passed"] else slot.get("at")
             if all(state["stations"][s]["passed"] and state["stations"][s]["verified"] for s in STATION_ORDER):
                 if not state["examClosedByTeacher"]:
                     state["examUnlocked"] = True
@@ -310,6 +327,11 @@ class Store:
                 return {"ok": False, "reason": "quota", "hintRemaining": 0, "hintUsed": state["hintUsed"]}
             state["hintRemaining"] -= 1
             state["hintUsed"] += 1
+            state["loggedIn"] = True
+            state["lastActiveAt"] = now()
+            hbs = dict(state.get("hintByStation") or {})
+            hbs[station] = int(hbs.get(station) or 0) + 1
+            state["hintByStation"] = hbs
             verify_state = self._hint_verify_state(state, station)
             from stations import hint_text
             text = hint_text(station, misses, verify_state)
@@ -357,6 +379,8 @@ class Store:
             }
             if completed:
                 state["attempts"].append(paper)
+            state["loggedIn"] = True
+            state["lastActiveAt"] = paper["at"]
             summary = summarize_attempts(state["attempts"], historical_reward=state.get("rewardEligible", False))
             state["rewardEligible"] = summary["rewardEligible"]
             self._save(student_id, state)
@@ -407,8 +431,39 @@ class Store:
             "itemId": item_id,
         }
 
+    def _exam_closed_set(self) -> set[str]:
+        conn = self._conn()
+        try:
+            row = conn.execute("SELECT body FROM settings WHERE key='exam_closed'").fetchone()
+        finally:
+            conn.close()
+        if not row:
+            return set()
+        try:
+            data = json.loads(row["body"])
+            return set(data) if isinstance(data, list) else set()
+        except Exception:
+            return set()
+
+    def _save_exam_closed_set(self, closed_set: set[str]) -> None:
+        conn = self._conn()
+        try:
+            conn.execute(
+                "INSERT INTO settings(key,body) VALUES('exam_closed',?) ON CONFLICT(key) DO UPDATE SET body=excluded.body",
+                (json.dumps(sorted(closed_set), ensure_ascii=False),),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
     def set_class_exam(self, class_id: str, closed: bool) -> None:
         with self._lock:
+            closed_set = self._exam_closed_set()
+            if closed:
+                closed_set.add(class_id)
+            else:
+                closed_set.discard(class_id)
+            self._save_exam_closed_set(closed_set)
             conn = self._conn()
             try:
                 raw_rows = conn.execute("SELECT id, body FROM states").fetchall()
@@ -434,6 +489,342 @@ class Store:
                 conn.commit()
             finally:
                 conn.close()
+
+    def reset_students(self, student_ids: list[str]) -> dict:
+        ids = [str(s).strip() for s in student_ids if str(s).strip()]
+        if not ids:
+            raise ValueError("student_ids is required")
+        with self._lock:
+            conn = self._conn()
+            snapshot: dict[str, dict] = {}
+            try:
+                for sid in ids:
+                    row = conn.execute("SELECT body FROM states WHERE id=?", (sid,)).fetchone()
+                    if row:
+                        snapshot[sid] = json.loads(row["body"])
+                backup_dir = os.path.join(self.data_dir, "backups")
+                os.makedirs(backup_dir, exist_ok=True)
+                stamp = datetime.now(TZ).strftime("%Y%m%d_%H%M%S")
+                backup_path = os.path.join(backup_dir, f"reset_{stamp}_{uuid.uuid4().hex[:6]}.json")
+                with open(backup_path, "w", encoding="utf-8") as f:
+                    json.dump({"at": now(), "student_ids": ids, "states": snapshot}, f, ensure_ascii=False, indent=2)
+                for sid in ids:
+                    conn.execute("DELETE FROM states WHERE id=?", (sid,))
+                    conn.execute("DELETE FROM sessions WHERE student_id=?", (sid,))
+                conn.commit()
+            finally:
+                conn.close()
+            for sid in ids:
+                self._log(sid, "teacher-reset", {"backup": os.path.basename(backup_path)})
+            return {"ok": True, "reset_count": len(ids), "backup": os.path.basename(backup_path)}
+
+    def _goal_scores_from_attempt(self, attempt: dict) -> dict:
+        import bank
+        by_item = attempt.get("byItem") or {}
+        goal_scores: dict[str, dict] = {}
+        for g in ("G1", "G2", "G3"):
+            item_ids = [q["id"] for q in bank.BANK if q["tier"] == "base" and g in q.get("goalTags", [])]
+            correct = sum(1 for qid in item_ids if by_item.get(qid) is True)
+            total = len(item_ids)
+            goal_scores[g] = {
+                "correct": correct,
+                "total": total,
+                "half_passed": correct * 2 >= total if total else True,
+            }
+        return goal_scores
+
+    def _teacher_student_row(self, student_id: str, class_id: str, name: str, st: dict, guest: bool = False) -> dict:
+        from scoring import BASE_TOTAL, CHALLENGE_TOTAL, knowledge_passed, reward_from_paper
+        completed = [a for a in (st.get("attempts") or []) if a.get("completed")]
+        first_att = completed[0] if completed else None
+        recent_att = completed[-1] if completed else None
+
+        def build_base(att: dict | None) -> dict | None:
+            if not att:
+                return None
+            gscores = self._goal_scores_from_attempt(att)
+            per_ok = att.get("perGoalOk")
+            if per_ok is None:
+                per_ok = all(v["half_passed"] for v in gscores.values())
+            sc = int(att.get("baseCorrect") or 0)
+            return {
+                "score": sc,
+                "total": BASE_TOTAL,
+                "base_passed": knowledge_passed(sc, per_ok),
+                "goal_scores": gscores,
+                "at": att.get("at"),
+            }
+
+        def build_challenge(att: dict | None) -> dict | None:
+            if not att:
+                return None
+            by_item = att.get("byItem") or {}
+            ch_answered = any(by_item.get(k) is not None for k in by_item if "-c" in k)
+            if not ch_answered and not att.get("challengeCorrect"):
+                return None
+            sc = int(att.get("challengeCorrect") or 0)
+            return {
+                "score": sc,
+                "total": CHALLENGE_TOTAL,
+                "challenge_passed": sc >= 3,
+            }
+
+        s_map = st.get("stations") or {}
+        s1_ok = bool((s_map.get("station1") or {}).get("verified"))
+        s2_ok = bool((s_map.get("station2") or {}).get("verified"))
+        s3_ok = bool((s_map.get("station3") or {}).get("verified"))
+        relics_used = int(st.get("hintUsed") or 0)
+        logged_in = bool(
+            st.get("loggedIn")
+            or st.get("introSeen")
+            or s1_ok
+            or s2_ok
+            or s3_ok
+            or completed
+            or relics_used > 0
+        )
+        last_active = st.get("lastActiveAt")
+        if not last_active:
+            times = [t for t in [
+                (recent_att or {}).get("at"),
+                (s_map.get("station3") or {}).get("at"),
+                (s_map.get("station2") or {}).get("at"),
+                (s_map.get("station1") or {}).get("at"),
+            ] if t]
+            last_active = max(times) if times else None
+
+        first_base = build_base(first_att)
+        recent_base = build_base(recent_att)
+        first_challenge = build_challenge(recent_att or first_att)
+        reward_unlocked = bool(st.get("rewardEligible")) or any(
+            reward_from_paper(a.get("baseCorrect")) for a in completed
+        )
+        rp = st.get("rewardProgress") or {}
+        s1_ev = (s_map.get("station1") or {}).get("evidence") or {}
+        s2_ev = (s_map.get("station2") or {}).get("evidence") or {}
+        s3_ev = (s_map.get("station3") or {}).get("evidence") or {}
+        return {
+            "student_id": student_id,
+            "class_id": class_id,
+            "display_name": name,
+            "guest": guest,
+            "logged_in": logged_in,
+            "last_active_at": last_active,
+            "evidence": {
+                "stations": {"s1": s1_ok, "s2": s2_ok, "s3": s3_ok},
+                "relics_used": relics_used,
+            },
+            "station_details": {
+                "s1": s1_ev,
+                "s2": s2_ev,
+                "s3": s3_ev,
+            },
+            "first_base": first_base,
+            "recent_base": recent_base,
+            "first_challenge": first_challenge,
+            "assisted": relics_used > 0,
+            "reward_unlocked": reward_unlocked,
+            "reward_levels_cleared": int(rp.get("gate") or 0),
+            "sync_state": "synced",
+            "hint_by_station": st.get("hintByStation") or {},
+            "_first_attempt": first_att,
+        }
+
+    def _all_teacher_rows(self, class_id: str = "") -> list[dict]:
+        conn = self._conn()
+        try:
+            raw_rows = conn.execute("SELECT id, body FROM states").fetchall()
+        finally:
+            conn.close()
+        state_map = {row["id"]: self._merge_state(row["body"]) for row in raw_rows}
+        rows: list[dict] = []
+        seen: set[str] = set()
+        for r in self.roster:
+            if class_id and r["classId"] != class_id:
+                continue
+            seen.add(r["id"])
+            st = state_map.get(r["id"]) or default_state()
+            rows.append(self._teacher_student_row(r["id"], r["classId"], r["name"], st, guest=False))
+        for sid, st in state_map.items():
+            if sid in seen:
+                continue
+            cid = sid.split("-")[1] if sid.startswith("guest-") and len(sid.split("-")) > 1 else ""
+            if class_id and cid != class_id:
+                continue
+            rows.append(self._teacher_student_row(sid, cid, st.get("displayName") or sid, st, guest=True))
+        return rows
+
+    def teacher_overview(self, class_id: str = "") -> dict:
+        import bank
+        cid = class_id if class_id in CLASS_COUNTS else ""
+        rows = self._all_teacher_rows(cid)
+        # 正式指标分母固定为官方班级分母；过滤访客测试号以免污染班级真实统计
+        official = [r for r in rows if not r["guest"]]
+        denom = CLASS_COUNTS[cid] if cid else sum(CLASS_COUNTS.values())
+        logged_in = sum(1 for r in official if r["logged_in"])
+        s1_cnt = sum(1 for r in official if r["evidence"]["stations"]["s1"])
+        s2_cnt = sum(1 for r in official if r["evidence"]["stations"]["s2"])
+        s3_cnt = sum(1 for r in official if r["evidence"]["stations"]["s3"])
+        tested_rows = [r for r in official if r["first_base"] is not None]
+        tested = len(tested_rows)
+        first_passed = sum(1 for r in tested_rows if r["first_base"]["base_passed"])
+        avg_first = round(sum(r["first_base"]["score"] for r in tested_rows) / tested, 1) if tested else None
+        recent_rows = [r for r in official if r["recent_base"] is not None]
+        avg_recent = round(sum(r["recent_base"]["score"] for r in recent_rows) / len(recent_rows), 1) if recent_rows else None
+        relic_uses = sum(r["evidence"]["relics_used"] for r in official)
+        assisted_count = sum(1 for r in official if r["assisted"])
+        relic_avg = round(relic_uses / logged_in, 2) if logged_in else 0
+        rbs = {"hub": 0, "s1": 0, "s2": 0, "s3": 0, "exam": 0}
+        for r in official:
+            for k, v in (r.get("hint_by_station") or {}).items():
+                if k == "station1":
+                    rbs["s1"] += int(v)
+                elif k == "station2":
+                    rbs["s2"] += int(v)
+                elif k == "station3":
+                    rbs["s3"] += int(v)
+                elif k == "exam":
+                    rbs["exam"] += int(v)
+                else:
+                    rbs["hub"] += int(v)
+
+        goals_out: dict[str, dict] = {}
+        for g in ("G1", "G2", "G3"):
+            hp = sum(1 for r in tested_rows if r["first_base"]["goal_scores"][g]["half_passed"])
+            goals_out[g] = {
+                "half_passed": hp,
+                "tested": tested,
+                "half_pass_rate": round(hp * 1000 / tested) / 10 if tested else 0,
+            }
+
+        kd_coverage: dict[str, dict] = {}
+        for tag in ("K1", "D1"):
+            item_ids = [q["id"] for q in bank.BANK if q["tier"] == "base" and tag in q.get("goalTags", [])]
+            total_ans = len(item_ids) * tested
+            correct_ans = 0
+            for r in tested_rows:
+                bi = (r.get("_first_attempt") or {}).get("byItem") or {}
+                correct_ans += sum(1 for qid in item_ids if bi.get(qid) is True)
+            kd_coverage[tag] = {"correct": correct_ans, "total": total_ans}
+
+        wrong_counts: dict[str, int] = {}
+        misc_counts: dict[str, int] = {}
+        misc_explain: dict[str, str] = {}
+        item_map = {q["id"]: q for q in bank.BANK}
+        for r in tested_rows:
+            bi = (r.get("_first_attempt") or {}).get("byItem") or {}
+            for qid, ok in bi.items():
+                if ok is False:
+                    wrong_counts[qid] = wrong_counts.get(qid, 0) + 1
+                    item = item_map.get(qid)
+                    if item and item.get("misconception"):
+                        mid = str(item["misconception"])
+                        misc_counts[mid] = misc_counts.get(mid, 0) + 1
+                        if mid not in misc_explain:
+                            misc_explain[mid] = str(item.get("explain") or "")
+        high_freq_wrong = [
+            {
+                "id": item_map[qid].get("code") or qid,
+                "qid": qid,
+                "prompt": item_map[qid].get("prompt") or "",
+                "count": cnt,
+            }
+            for qid, cnt in sorted(wrong_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
+            if qid in item_map
+        ]
+        top_misconceptions = [
+            {
+                "misconception_id": mid,
+                "count": cnt,
+                "sample_explain": misc_explain.get(mid, ""),
+            }
+            for mid, cnt in sorted(misc_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:5]
+        ]
+
+        return {
+            "classes": sorted(CLASS_COUNTS.keys()),
+            "class_id": cid or "all",
+            "denominator": denom,
+            "logged_in": logged_in,
+            "stations": {"s1": s1_cnt, "s2": s2_cnt, "s3": s3_cnt},
+            "tested": tested,
+            "first_passed": first_passed,
+            "average_first_score": avg_first,
+            "average_recent_score": avg_recent,
+            "relic_uses": relic_uses,
+            "relic_avg": relic_avg,
+            "assisted_count": assisted_count,
+            "relic_by_station": rbs,
+            "goals": goals_out,
+            "kd_coverage": kd_coverage,
+            "high_freq_wrong": high_freq_wrong,
+            "top_misconceptions": top_misconceptions,
+            "reward_played": sum(1 for r in official if r["reward_levels_cleared"] > 0),
+            "reward_all_cleared": sum(1 for r in official if r["reward_levels_cleared"] >= 7),
+            "reward_total_levels": 7,
+            "exam_closed": sorted(self._exam_closed_set()),
+            "updated_at": now(),
+        }
+
+    def teacher_students(
+        self,
+        class_id: str = "",
+        name: str = "",
+        goal: str = "",
+        evidence: str = "all",
+        support: str = "all",
+        status: str = "all",
+        band: str = "all",
+    ) -> dict:
+        cid = class_id if class_id in CLASS_COUNTS else ""
+        rows = self._all_teacher_rows(cid)
+        q_name = name.strip().lower()
+        out = []
+        for r in rows:
+            if q_name:
+                hay = f"{r['display_name']} {r['student_id']}".lower()
+                if q_name not in hay:
+                    continue
+            st = r["evidence"]["stations"]
+            st_cnt = int(bool(st["s1"])) + int(bool(st["s2"])) + int(bool(st["s3"]))
+            if evidence == "complete" and st_cnt != 3:
+                continue
+            if evidence == "incomplete" and not (0 < st_cnt < 3):
+                continue
+            if evidence == "missing" and (r["logged_in"] or st_cnt > 0):
+                continue
+            if support == "independent" and (not r["logged_in"] or r["assisted"]):
+                continue
+            if support == "assisted" and not r["assisted"]:
+                continue
+            fb = r["first_base"]
+            rb = r["recent_base"]
+            if goal in ("G1", "G2", "G3"):
+                if not fb or fb["goal_scores"][goal]["half_passed"]:
+                    continue
+            if status == "tested" and not fb:
+                continue
+            if status == "untested" and fb:
+                continue
+            if status == "passed" and not (rb and rb["base_passed"]):
+                continue
+            if status == "failed" and not (rb and not rb["base_passed"]):
+                continue
+            if band != "all":
+                if not fb:
+                    continue
+                sc = fb["score"]
+                if band == "pass" and sc < 13:
+                    continue
+                if band == "mid" and not (10 <= sc <= 12):
+                    continue
+                if band == "low" and sc > 9:
+                    continue
+            clean = dict(r)
+            clean.pop("_first_attempt", None)
+            out.append(clean)
+        out.sort(key=lambda x: (x["class_id"], x["student_id"]))
+        return {"count": len(out), "students": out}
 
     def overview(self) -> list[dict]:
         rows = []

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>教师参考答案 · 六年级第11课《通过反馈知效果》</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/teacher.css?v=20261207">
+  <style>
+    .wrap{max-width:1380px;margin:20px auto 60px;padding:0 24px}
+    .note{background:#fff8e6;border:1px solid #e4c57a;border-left:4px solid var(--gold);border-radius:12px;padding:12px 16px;color:#8d4d13;margin:0 0 18px;font-size:13px;line-height:1.6}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px;margin-bottom:20px}
+    .card h2{font-size:17px;margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--sea)}
+    .tag{font-size:11px;border:1px solid #b9d2c5;border-radius:999px;padding:2px 8px;color:#3c6b60;font-weight:600;background:#eef5ee}
+    .ans-cell{color:#9b531b;font-weight:700;min-width:180px}
+    .section-title{margin:20px 0 10px}
+    .section-title h2{font-size:18px;margin:0;color:var(--deep)}
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <div class="brand-badges">
+        <span class="pill-lesson">六年级第11课《通过反馈知效果》</span>
+      </div>
+      <h1>教师参考与 20 题标准答案</h1>
+    </div>
+    <div class="header-controls">
+      <a class="btn-ghost" href="/teacher/">← 返回观察大屏</a>
+      <a class="btn-accent" href="/" target="_blank" rel="noopener">打开学生端</a>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="note">
+      <b>说明：</b>本页标准答案、目标标签与误解标签仅在教师端展示，学生端接口已完全剥离上述字段。
+    </div>
+
+    <div class="section-title"><h2>各站通关路径与核验要点</h2></div>
+    <div class="grid">
+      <article class="card">
+        <h2>S1 · 直饮台（陈老师）<span class="tag">事件 / 过程 / 反馈</span></h2>
+        <ol>
+          <li>教材补表：吹气降温 → <code>尝试或触碰食物判断温度</code>；做练习题 → <code>与答案对比</code>。</li>
+          <li>校园迁移：选定事件后，过程与反馈必须来自同一件事（如直饮水试温 → 手背试温再调整 → 手感到的温度信息）。</li>
+        </ol>
+      </article>
+      <article class="card">
+        <h2>S2 · 值日室（小安）<span class="tag">人获取反馈 vs 设备自身</span></h2>
+        <ol>
+          <li>洗衣机：<code>检查洗过的衣服，发现不够干净</code>；微波炉：<code>试探食物，觉得不够热</code>。</li>
+          <li>核心判断：<code>要靠人去获取反馈信息</code>（人获取的信息 ≠ 系统自己有反馈）。</li>
+          <li>改进方向：增加检测装置（温度 / 干净程度）并获取对应检测数据。</li>
+        </ol>
+      </article>
+      <article class="card">
+        <h2>S3 · 热餐台（小安）<span class="tag">检测—比较—回边</span></h2>
+        <ol>
+          <li>基于教材无反馈微波炉图，不替换为直饮水图，不取消设定温度。</li>
+          <li>新增两个过程：<code>检测食物温度</code>、<code>把检测数据与期望值比较</code>，并补上<code>回边</code>把检测结果送回比较环节。</li>
+          <li>先点播运行示意（L）再提交核验，通过后解锁分层考核。</li>
+        </ol>
+      </article>
+    </div>
+
+    <div class="section-title"><h2>分层考核 20 题标准答案与解析（基础 16 + 挑战 4）</h2></div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>题号</th>
+              <th>分层</th>
+              <th>目标</th>
+              <th>题干</th>
+              <th>标准答案</th>
+              <th>误解</th>
+              <th>解析</th>
+            </tr>
+          </thead>
+          <tbody id="ansRows"><tr><td colspan="7" class="empty">加载中…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      function esc(v) {
+        return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function fmtAns(a) {
+        if (Array.isArray(a)) return a.join(" → ");
+        if (a && typeof a === "object") {
+          return Object.keys(a).map(function (k) { return k + " ⇒ " + a[k]; }).join("；");
+        }
+        return String(a == null ? "" : a);
+      }
+      var x = new XMLHttpRequest();
+      x.open("GET", "/api/teacher/answers", true);
+      x.onreadystatechange = function () {
+        if (x.readyState !== 4) return;
+        var tbody = document.getElementById("ansRows");
+        if (x.status !== 200) {
+          tbody.innerHTML = '<tr><td colspan="7" class="empty">读取失败（HTTP ' + x.status + "）</td></tr>";
+          return;
+        }
+        var data = JSON.parse(x.responseText || "{}");
+        var items = data.items || [];
+        tbody.innerHTML = items.map(function (q) {
+          var tierBadge = q.tier === "challenge"
+            ? '<span class="badge reward">挑战</span>'
+            : '<span class="badge pass">基础</span>';
+          return "<tr>" +
+            "<td><strong>" + esc(q.code || q.id) + "</strong></td>" +
+            "<td>" + tierBadge + "</td>" +
+            "<td>" + esc(q.goal || "") + "</td>" +
+            "<td>" + esc(q.prompt || "") + "</td>" +
+            '<td class="ans-cell">' + esc(fmtAns(q.answer)) + "</td>" +
+            "<td>" + esc(q.misconception || "—") + "</td>" +
+            "<td>" + esc(q.explain || "") + "</td>" +
+            "</tr>";
+        }).join("");
+      };
+      x.send(null);
+    })();
+  </script>
+</body>
+</html>
