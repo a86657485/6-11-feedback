@@ -9,8 +9,11 @@
   var title = document.getElementById("overlay-title");
   var detail = document.getElementById("overlay-copy");
   var start = document.getElementById("start");
+  var replayBtn = document.getElementById("replay-level");
   var left = document.getElementById("left");
+  var center = document.getElementById("center");
   var right = document.getElementById("right");
+  var levelLabel = document.getElementById("level");
   var scoreLabel = document.getElementById("score");
   var timeLabel = document.getElementById("time");
   var roundLabel = document.getElementById("round");
@@ -28,37 +31,152 @@
 
   var WIDTH = 1024;
   var HEIGHT = 576;
-  var DURATION = 45;
-  var LANES = [-0.50, 0.50];
-  var WIDE = 0.30;
-  var NARROW = 0.19;
-  var BOAT_HALF_WIDTH = 0.088;
-  var GATES = [
-    { at: 5.6, narrow: 1, current: 0 },
-    { at: 11.5, narrow: 0, current: 0.48 },
-    { at: 17.4, narrow: 1, current: -0.42 },
-    { at: 23.3, narrow: 0, current: 0.54 },
-    { at: 29.2, narrow: 1, current: 0.36 },
-    { at: 35.1, narrow: 0, current: -0.51 },
-    { at: 41, narrow: 1, current: -0.51 }
-  ];
-  var COLORS = { safe: "#82e5c5", narrow: "#ffc56d", soft: "#e9e0be" };
+  var BOAT_HALF_WIDTH = 0.082;
+  var COLORS = { safe: "#82e5c5", narrow: "#ffc56d", blocked: "#f06a6a", soft: "#e9e0be" };
 
+  // 5 关递进配置：航道数、水流强度、门宽、航速、暗红礁石封道逐关提升
+  var LEVELS = [
+    {
+      name: "暮色初航",
+      desc: "熟悉选门与自动纠偏：宽门 +1，窄门 +2，点亮至少 7 盏灯即可晋级。",
+      lanes: [-0.50, 0.50],
+      duration: 34,
+      target: 7,
+      wide: 0.28,
+      narrow: 0.175,
+      steerGain: 4.5,
+      maxSteer: 1.32,
+      response: 8.2,
+      lookAhead: 9.8,
+      gates: [
+        { at: 4.6, narrow: 1, current: 0.22 },
+        { at: 9.2, narrow: 0, current: 0.58 },
+        { at: 13.8, narrow: 1, current: -0.56 },
+        { at: 18.4, narrow: 0, current: 0.65 },
+        { at: 23.0, narrow: 1, current: -0.62 },
+        { at: 27.6, narrow: 0, current: 0.68 },
+        { at: 32.0, narrow: 1, current: -0.66 }
+      ]
+    },
+    {
+      name: "急流回弯",
+      desc: "水流骤强、门距更密！船靠反馈纠偏需要时间，提前换道才能稳穿窄门（目标 9 盏）。",
+      lanes: [-0.52, 0.52],
+      duration: 33,
+      target: 9,
+      wide: 0.25,
+      narrow: 0.165,
+      steerGain: 4.2,
+      maxSteer: 1.28,
+      response: 7.4,
+      lookAhead: 8.6,
+      gates: [
+        { at: 4.2, narrow: 0, current: 0.78 },
+        { at: 8.0, narrow: 1, current: -0.86 },
+        { at: 11.8, narrow: 0, current: 0.92 },
+        { at: 15.6, narrow: 1, current: -0.95 },
+        { at: 19.4, narrow: 1, current: 0.96 },
+        { at: 23.2, narrow: 0, current: -1.02 },
+        { at: 27.0, narrow: 1, current: 1.05 },
+        { at: 30.8, narrow: 0, current: -1.04 }
+      ]
+    },
+    {
+      name: "三道灯阵",
+      desc: "解锁【中间航道】！注意避开暗红色礁石封道（×），选准窄门连击得分（目标 11 盏）。",
+      lanes: [-0.58, 0.0, 0.58],
+      duration: 35,
+      target: 11,
+      wide: 0.23,
+      narrow: 0.155,
+      steerGain: 4.3,
+      maxSteer: 1.35,
+      response: 7.6,
+      lookAhead: 8.4,
+      gates: [
+        { at: 4.2, narrow: 1, blocked: [0], current: 0.55 },
+        { at: 7.8, narrow: 2, blocked: [1], current: -0.72 },
+        { at: 11.4, narrow: 0, blocked: [2], current: 0.85 },
+        { at: 15.0, narrow: 1, blocked: [2], current: -0.88 },
+        { at: 18.6, narrow: 2, blocked: [0], current: 0.92 },
+        { at: 22.2, narrow: 0, blocked: [1], current: -0.95 },
+        { at: 25.8, narrow: 1, blocked: [0], current: 0.98 },
+        { at: 29.4, narrow: 2, blocked: [1], current: -1.02 },
+        { at: 33.0, narrow: 0, blocked: [2], current: 1.05 }
+      ]
+    },
+    {
+      name: "阵风乱流",
+      desc: "强侧流来回切换、窄门更窄！反馈滞后感增强，必须看清箭流提前抢位（目标 13 盏）。",
+      lanes: [-0.60, 0.0, 0.60],
+      duration: 34,
+      target: 13,
+      wide: 0.21,
+      narrow: 0.148,
+      steerGain: 4.1,
+      maxSteer: 1.38,
+      response: 7.0,
+      lookAhead: 7.6,
+      gates: [
+        { at: 3.8, narrow: 2, blocked: [0], current: -0.95 },
+        { at: 7.0, narrow: 0, blocked: [1], current: 1.08 },
+        { at: 10.2, narrow: 1, blocked: [2], current: -1.12 },
+        { at: 13.4, narrow: 2, blocked: [1], current: 1.16 },
+        { at: 16.6, narrow: 0, blocked: [2], current: -1.18 },
+        { at: 19.8, narrow: 1, blocked: [0], current: 1.22 },
+        { at: 23.0, narrow: 2, blocked: [0], current: -1.24 },
+        { at: 26.2, narrow: 0, blocked: [1], current: 1.26 },
+        { at: 29.4, narrow: 1, blocked: [2], current: -1.28 },
+        { at: 32.5, narrow: 2, blocked: [1], current: 1.28 }
+      ]
+    },
+    {
+      name: "反馈大师赛",
+      desc: "终极挑战！双礁石封道逼出唯一窄门通道，超快节奏＋狂澜侧流（目标 15 盏）。",
+      lanes: [-0.60, 0.0, 0.60],
+      duration: 35,
+      target: 15,
+      wide: 0.20,
+      narrow: 0.142,
+      steerGain: 4.2,
+      maxSteer: 1.44,
+      response: 7.2,
+      lookAhead: 7.1,
+      gates: [
+        { at: 3.6, narrow: 1, blocked: [0], current: 1.05 },
+        { at: 6.5, narrow: 2, blocked: [0, 1], current: -1.18 },
+        { at: 9.4, narrow: 0, blocked: [1], current: 1.24 },
+        { at: 12.3, narrow: 1, blocked: [0, 2], current: -1.28 },
+        { at: 15.2, narrow: 2, blocked: [1], current: 1.32 },
+        { at: 18.1, narrow: 0, blocked: [1, 2], current: -1.36 },
+        { at: 21.0, narrow: 1, blocked: [2], current: 1.38 },
+        { at: 23.9, narrow: 2, blocked: [0, 1], current: -1.40 },
+        { at: 26.8, narrow: 0, blocked: [1], current: 1.42 },
+        { at: 29.7, narrow: 1, blocked: [0, 2], current: -1.44 },
+        { at: 32.8, narrow: 2, blocked: [0, 1], current: 1.45 }
+      ]
+    }
+  ];
+
+  var levelIndex = 0;
   var playing = false;
   var elapsed = 0;
   var timestamp = null;
   var score = 0;
+  var totalLights = 0;
   var streak = 0;
   var best = 0;
   var crossed = 0;
   var chosen = 0;
-  var boat = { x: LANES[0], velocity: 0 };
+  var boat = { x: -0.50, velocity: 0 };
   var result = null;
+  var shake = 0;
   var trail = [];
   var lastWake = 0;
   var audio = null;
   var muted = false;
   var roundsStarted = 0;
+  var quizCompleted = false;
   var choiceChangedAt = 0;
   var observedDrift = [];
   var questions = [];
@@ -69,34 +187,47 @@
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
 
+  function curLevel() {
+    return LEVELS[levelIndex];
+  }
+
   function clamp(value, low, high) {
     return Math.max(low, Math.min(high, value));
   }
 
   function setText(node, text) {
-    if (node.textContent !== text) node.textContent = text;
+    if (node && node.textContent !== text) node.textContent = text;
   }
 
   function setOverlay(visible) {
-    if (visible) {
-      overlay.removeAttribute("hidden");
-    } else {
-      overlay.setAttribute("hidden", "");
-    }
+    if (visible) overlay.removeAttribute("hidden");
+    else overlay.setAttribute("hidden", "");
+  }
+
+  function isBlocked(gate, lane) {
+    return !!(gate.blocked && gate.blocked.indexOf(lane) !== -1);
   }
 
   function choose(lane) {
     if (!playing) return;
+    var lanes = curLevel().lanes;
+    if (lane < 0 || lane >= lanes.length) return;
     if (chosen !== lane) choiceChangedAt = elapsed;
     chosen = lane;
     updateControls();
   }
 
   function updateControls() {
+    var threeLanes = curLevel().lanes.length === 3;
     left.disabled = !playing;
     right.disabled = !playing;
+    if (center) {
+      center.hidden = !threeLanes;
+      center.disabled = !playing || !threeLanes;
+      center.setAttribute("aria-pressed", String(playing && threeLanes && chosen === 1));
+    }
     left.setAttribute("aria-pressed", String(playing && chosen === 0));
-    right.setAttribute("aria-pressed", String(playing && chosen === 1));
+    right.setAttribute("aria-pressed", String(playing && chosen === (threeLanes ? 2 : 1)));
   }
 
   function setupAudio() {
@@ -111,24 +242,26 @@
     }
   }
 
-  function tone(frequency, offset) {
+  function tone(frequency, offset, type) {
     if (!audio || muted || audio.state !== "running") return;
     var time = audio.currentTime + offset;
     var note = audio.createOscillator();
     var volume = audio.createGain();
-    note.type = "sine";
+    note.type = type || "sine";
     note.frequency.value = frequency;
     volume.gain.setValueAtTime(0.001, time);
     volume.gain.exponentialRampToValueAtTime(0.07, time + 0.02);
-    volume.gain.exponentialRampToValueAtTime(0.001, time + 0.28);
+    volume.gain.exponentialRampToValueAtTime(0.001, time + 0.26);
     note.connect(volume);
     volume.connect(audio.destination);
     note.start(time);
-    note.stop(time + 0.3);
+    note.stop(time + 0.28);
   }
 
-  function startGame() {
+  function startLevel(idx) {
     if (playing) return;
+    if (typeof idx === "number") levelIndex = clamp(idx, 0, LEVELS.length - 1);
+    var lv = curLevel();
     setupAudio();
     playing = true;
     elapsed = 0;
@@ -137,48 +270,95 @@
     streak = 0;
     best = 0;
     crossed = 0;
-    chosen = 0;
+    chosen = lv.lanes.length === 3 ? 1 : 0;
     choiceChangedAt = 0;
     observedDrift = [null, null];
     roundsStarted += 1;
     learningQuiz.hidden = true;
     learningNext.hidden = true;
+    if (replayBtn) replayBtn.hidden = true;
     overlay.classList.remove("quiz-round");
     stage.classList.remove("has-learning-quiz");
-    boat = { x: LANES[0], velocity: 0 };
+    boat = { x: lv.lanes[chosen], velocity: 0 };
     result = null;
+    shake = 0;
     trail = [];
     lastWake = 0;
     setOverlay(false);
     updateControls();
-    left.focus();
+    (lv.lanes.length === 3 && center ? center : left).focus();
     updateReadout();
     draw();
     window.requestAnimationFrame(frame);
   }
 
   function finishGame() {
+    var lv = curLevel();
+    var cleared = score >= lv.target;
+    var isFinal = levelIndex >= LEVELS.length - 1;
     playing = false;
     updateControls();
     setText(timeLabel, "0 秒");
-    setText(kicker, "船已靠岸");
-    setText(title, "点亮了 " + score + " 盏灯");
-    setText(detail, "通过 " + crossed + " 道灯门" + (best > 1 ? " · 最长连续通过 " + best + " 道" : ""));
-    setText(start, "再玩一局");
+
+    if (cleared) {
+      totalLights += score;
+      tone(523.25, 0);
+      tone(659.25, 0.09);
+      tone(783.99, 0.18);
+      if (isFinal) {
+        setText(kicker, "全部 5 关通关！");
+        setText(title, "恭喜成为反馈大师 · 本关 " + score + " 盏灯");
+        setText(detail, "通过 " + crossed + " / " + lv.gates.length + " 道灯门" + (best > 1 ? " · 最长连击 " + best : "") + " · 累计点亮 " + totalLights + " 盏灯！");
+        setText(start, "从第 1 关再挑战");
+        start.setAttribute("data-next-level", "0");
+      } else {
+        setText(kicker, "第 " + (levelIndex + 1) + " 关通关！");
+        setText(title, "点亮 " + score + " 盏灯（目标 " + lv.target + "）");
+        var nextLv = LEVELS[levelIndex + 1];
+        setText(detail, "下一关「" + nextLv.name + "」：" + nextLv.desc);
+        setText(start, "进入第 " + (levelIndex + 2) + " 关");
+        start.setAttribute("data-next-level", String(levelIndex + 1));
+      }
+      if (replayBtn) replayBtn.hidden = false;
+    } else {
+      setText(kicker, "第 " + (levelIndex + 1) + " 关未达目标");
+      setText(title, "点亮了 " + score + " / " + lv.target + " 盏灯");
+      setText(detail, "通过 " + crossed + " 道灯门。水流推偏时船需要时间纠偏，提前一步换道更容易穿窄门！");
+      setText(start, "重玩第 " + (levelIndex + 1) + " 关");
+      start.setAttribute("data-next-level", String(levelIndex));
+      if (replayBtn) replayBtn.hidden = true;
+    }
     setOverlay(true);
-    showLearningQuestions();
+    if (!quizCompleted) {
+      showLearningQuestions();
+    } else {
+      start.focus();
+    }
   }
 
   function observeDrift(current) {
-    var displacement = boat.x - LANES[chosen];
-    // A recent target change can move the reference, so use settled choices for the question.
-    if (elapsed - choiceChangedAt < 1 || Math.abs(current) < 0.18 || current * displacement <= 0) return;
+    var lanes = curLevel().lanes;
+    var displacement = boat.x - lanes[chosen];
+    if (elapsed - choiceChangedAt < 0.8 || Math.abs(current) < 0.18 || current * displacement <= 0) return;
     var distance = Math.abs(displacement);
-    if (distance < 0.035 || distance > 0.2) return;
+    if (distance < 0.035 || distance > 0.25) return;
     var side = displacement < 0 ? 0 : 1;
     if (!observedDrift[side] || distance > observedDrift[side].distance) {
       observedDrift[side] = { side: side, lane: chosen, distance: distance };
     }
+  }
+
+  function shuffleQuizItem(item) {
+    if (Math.random() < 0.5) {
+      return {
+        prompt: item.prompt,
+        options: [item.options[1], item.options[0]],
+        answer: 1 - item.answer,
+        reason: item.reason,
+        hint: item.hint
+      };
+    }
+    return item;
   }
 
   function makeQuestions() {
@@ -187,31 +367,30 @@
     var side = drift ? drift.side : (replay ? 0 : 1);
     var position = side === 0 ? "左侧" : "右侧";
     var correction = side === 0 ? "右" : "左";
-    var gate = (drift ? drift.lane : chosen) === 0 ? "左灯门" : "右灯门";
+    var gate = "目标灯门";
     var situation = (drift ? "这一局" : "假设下一段") + "选了" + gate + "，实测船位偏在目标的" + position + "。";
     return [
-      {
+      shuffleQuizItem({
         prompt: situation + "哪一项是纸船获得的反馈信息？",
         options: ["检测到的船位偏在目标的" + position, "玩家选中" + gate + "作为目标"],
         answer: 0,
         reason: "玩家选门给纸船设定了目标。系统检测到实际船位，在这一步取得了关于结果的反馈。",
         hint: "回想两条信息从哪里来。哪一条来自对实际船位的检测？"
-      },
-      {
+      }),
+      shuffleQuizItem({
         prompt: situation + "比较实际船位与目标后，该给船桨哪条指令？",
         options: ["往左划", "往右划"],
         answer: 1 - side,
         reason: "实际船位在目标的" + position + "。控制器比较两个位置，送出往" + correction + "划的指令。",
         hint: "看清纸船现在偏在哪一边，再判断哪边能划回目标。"
-      },
-      {
-        prompt: replay ? "快到窄门时，纸船刚划过一下，水流还在推。怎么确认它现在对准了门？"
-          : "纸船朝目标划了一下。水流还在变，下一步怎么知道要不要继续纠偏？",
+      }),
+      shuffleQuizItem({
+        prompt: "水流还在推着纸船。刚划过一下后，怎么知道要不要继续纠偏？",
         options: ["把刚才的划桨指令再发一遍", "再测当前船位，传回控制器比较"],
         answer: 1,
         reason: "划桨和水流都会改变船位。把新的实测位置送回控制器，与目标比较后才能决定下一步。",
         hint: "纸船动过以后，想想还需要把哪条新的信息送回去。"
-      }
+      })
     ];
   }
 
@@ -257,6 +436,7 @@
     setText(learningTotal, "本局学习积分 " + learningScore + " / " + questions.length);
     setText(learningFeedback, question.reason);
     learningNext.hidden = questionIndex + 1 >= questions.length;
+    if (learningNext.hidden) quizCompleted = true;
     (learningNext.hidden ? start : learningNext).focus();
     tone(783.99, 0);
     tone(1046.5, 0.075);
@@ -269,14 +449,34 @@
   }
 
   function halfOpening(gate, lane) {
-    return lane === gate.narrow ? NARROW : WIDE;
+    var lv = curLevel();
+    return lane === gate.narrow ? lv.narrow : lv.wide;
+  }
+
+  function nearestLaneIndex(x) {
+    var lanes = curLevel().lanes;
+    var bestIdx = 0;
+    var bestDist = Math.abs(x - lanes[0]);
+    for (var i = 1; i < lanes.length; i += 1) {
+      var d = Math.abs(x - lanes[i]);
+      if (d < bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
   }
 
   function cross(gate, x) {
-    var lane = x < 0 ? 0 : 1;
-    var distance = Math.abs(x - LANES[lane]);
+    var lanes = curLevel().lanes;
+    var lane = nearestLaneIndex(x);
+    var blocked = isBlocked(gate, lane);
+    var distance = Math.abs(x - lanes[lane]);
     var opening = halfOpening(gate, lane);
-    var points = distance + BOAT_HALF_WIDTH <= opening ? (lane === gate.narrow ? 2 : 1) : 0;
+    var points = 0;
+    if (!blocked && distance + BOAT_HALF_WIDTH <= opening) {
+      points = lane === gate.narrow ? 2 : 1;
+    }
     if (points) {
       score += points;
       crossed += 1;
@@ -286,82 +486,96 @@
       tone(points === 2 ? 987.77 : 783.99, 0.085);
     } else {
       streak = 0;
+      shake = blocked ? 0.35 : 0.2;
+      tone(196, 0, "sawtooth");
     }
-    result = { at: gate.at, lane: lane, points: points, streak: streak };
+    result = { at: gate.at, lane: lane, points: points, streak: streak, hitRock: blocked };
   }
 
   function nextGate() {
-    for (var i = 0; i < GATES.length; i += 1) {
-      if (GATES[i].at > elapsed) return GATES[i];
+    var gates = curLevel().gates;
+    for (var i = 0; i < gates.length; i += 1) {
+      if (gates[i].at > elapsed) return gates[i];
     }
     return null;
   }
 
   function waterPush(time) {
     var push = 0;
-    GATES.forEach(function (gate) {
-      var p = (time - gate.at + 2.6) / 3.4;
+    curLevel().gates.forEach(function (gate) {
+      var p = (time - gate.at + 2.3) / 3.0;
       if (p > 0 && p < 1) push += gate.current * Math.sin(Math.PI * p);
     });
     return push;
   }
 
   function step(dt) {
+    var lv = curLevel();
     var priorTime = elapsed;
     var priorX = boat.x;
-    elapsed = Math.min(DURATION, elapsed + dt);
+    elapsed = Math.min(lv.duration, elapsed + dt);
+    if (shake > 0) shake = Math.max(0, shake - dt);
 
-    // Aim for the chosen gate by measuring the boat again on every update.
-    // The current acts separately, so choosing a gate does not teleport the boat.
-    var error = LANES[chosen] - boat.x;
-    var steering = clamp(error * 4.85, -1.38, 1.38);
+    var targetX = lv.lanes[chosen];
+    var error = targetX - boat.x;
+    var steering = clamp(error * lv.steerGain, -lv.maxSteer, lv.maxSteer);
     var current = waterPush(elapsed);
-    boat.velocity += (steering + current - boat.velocity) * Math.min(1, 9 * dt);
+    boat.velocity += (steering + current - boat.velocity) * Math.min(1, lv.response * dt);
     boat.x = clamp(boat.x + boat.velocity * dt, -0.94, 0.94);
     observeDrift(current);
 
-    GATES.forEach(function (gate) {
+    lv.gates.forEach(function (gate) {
       if (gate.at > priorTime && gate.at <= elapsed) {
         var fraction = (gate.at - priorTime) / (elapsed - priorTime);
         cross(gate, priorX + (boat.x - priorX) * fraction);
       }
     });
 
-    if (elapsed - lastWake >= 0.07) {
+    if (elapsed - lastWake >= 0.06) {
       trail.push({ x: boat.x, time: elapsed });
       lastWake = elapsed;
     }
-    if (trail.length && elapsed - trail[0].time > 1.1) trail.shift();
+    if (trail.length && elapsed - trail[0].time > 1.0) trail.shift();
+  }
+
+  function laneName(laneIdx) {
+    var count = curLevel().lanes.length;
+    if (count === 3) return ["左", "中", "右"][laneIdx] || "中";
+    return laneIdx === 0 ? "左" : "右";
   }
 
   function updateReadout() {
+    var lv = curLevel();
     var next = nextGate();
-    setText(scoreLabel, String(score));
-    setText(timeLabel, Math.ceil(DURATION - elapsed) + " 秒");
-    setText(roundLabel, next ? (GATES.indexOf(next) + 1) + " / " + GATES.length : GATES.length + " / " + GATES.length);
+    setText(levelLabel, (levelIndex + 1) + " / " + LEVELS.length);
+    setText(scoreLabel, score + " / " + lv.target);
+    setText(timeLabel, Math.ceil(lv.duration - elapsed) + " 秒");
+    setText(roundLabel, next ? (lv.gates.indexOf(next) + 1) + " / " + lv.gates.length : lv.gates.length + " / " + lv.gates.length);
 
-    if (result && elapsed - result.at < 1.7) {
+    if (result && elapsed - result.at < 1.35) {
       if (result.points) {
         var message = result.points === 2 ? "窄门穿过，两盏灯亮了！" : "宽门穿过，点亮一盏！";
         if (result.streak > 1) message += " 连续 " + result.streak + " 道";
         setText(status, message);
+      } else if (result.hitRock) {
+        setText(status, "撞到礁石封道了！提前换到亮灯航道。");
       } else {
-        setText(status, "纸船偏离了门口，继续挑战下一道。");
+        setText(status, "水流推偏擦边了，提前切换留出纠偏时间！");
       }
       return;
     }
 
     var current = waterPush(elapsed);
-    var offset = LANES[chosen] - boat.x;
-    if (Math.abs(current) > 0.12) {
+    var offset = lv.lanes[chosen] - boat.x;
+    if (Math.abs(current) > 0.2) {
       var direction = current > 0 ? "右" : "左";
-      var correction = Math.abs(offset) > 0.018 ? "，纸船向" + (offset > 0 ? "右" : "左") + "修正" : "";
-      setText(status, "水流向" + direction + correction + "。");
+      var strength = Math.abs(current) > 0.95 ? "强流" : "侧流";
+      var correction = Math.abs(offset) > 0.018 ? "，船向" + (offset > 0 ? "右" : "左") + "纠偏" : "";
+      setText(status, strength + "向" + direction + correction + "。");
     } else if (next) {
-      var narrowSide = next.narrow === 0 ? "左" : "右";
-      setText(status, "下一道窄门在" + narrowSide + "，可以点亮两盏。");
+      setText(status, "第 " + (levelIndex + 1) + " 关「" + lv.name + "」：窄门在" + laneName(next.narrow) + "（+2）。");
     } else {
-      setText(status, "最后一道灯门已过，纸船准备靠岸。");
+      setText(status, "最后一道灯门已过，准备靠岸！");
     }
   }
 
@@ -370,9 +584,8 @@
     if (timestamp === null) timestamp = now;
     var remaining = Math.min(0.25, Math.max(0, (now - timestamp) / 1000));
     timestamp = now;
-    // Keep noticeably slower displays on the same clock without a large physics kick.
     if (!document.hidden) {
-      while (remaining > 0.00001 && elapsed < DURATION) {
+      while (remaining > 0.00001 && elapsed < curLevel().duration) {
         var slice = Math.min(remaining, 1 / 60);
         step(slice);
         remaining -= slice;
@@ -380,7 +593,7 @@
     }
     updateReadout();
     draw();
-    if (elapsed >= DURATION) finishGame();
+    if (elapsed >= curLevel().duration) finishGame();
     else window.requestAnimationFrame(frame);
   }
 
@@ -429,41 +642,46 @@
   function drawCurrent() {
     var force = waterPush(elapsed);
     if (Math.abs(force) < 0.08) return;
-    var sign = Math.sign(force);
+    var sign = force > 0 ? 1 : -1;
+    var lines = Math.abs(force) > 0.9 ? 9 : 6;
     context.save();
-    context.globalAlpha = 0.32 + Math.abs(force) * 0.62;
-    for (var i = 0; i < 6; i += 1) {
-      var step = (elapsed * 1.48 + i * 0.38) % 2.4;
-      var x = (0.5 + sign * (step - 1.2) * 0.35) * WIDTH;
-      var y = HEIGHT * (0.61 + i * 0.034);
-      var width = 39 + i * 3;
+    context.globalAlpha = Math.min(0.92, 0.32 + Math.abs(force) * 0.52);
+    for (var i = 0; i < lines; i += 1) {
+      var speed = 1.48 + Math.abs(force) * 0.85;
+      var stepPos = (elapsed * speed + i * 0.31) % 2.4;
+      var x = (0.5 + sign * (stepPos - 1.2) * 0.37) * WIDTH;
+      var y = HEIGHT * (0.58 + i * 0.028);
+      var width = 38 + i * 3;
       context.beginPath();
       context.moveTo(x - sign * width, y + 3);
       context.quadraticCurveTo(x, y - 8, x + sign * width, y);
-      context.lineWidth = 1.8;
-      context.strokeStyle = "#a5dffc";
+      context.lineWidth = Math.abs(force) > 0.9 ? 2.4 : 1.8;
+      context.strokeStyle = Math.abs(force) > 0.9 ? "#7fd8ff" : "#a5dffc";
       context.stroke();
-      stroke([[x + sign * (width - 9), y - 6], [x + sign * width, y], [x + sign * (width - 9), y + 7]], "#beeef4", 1.8);
+      stroke([[x + sign * (width - 9), y - 6], [x + sign * width, y], [x + sign * (width - 9), y + 7]], "#beeef4", 2.0);
     }
     context.restore();
   }
 
   function drawGuide() {
-    var pulse = 0.14 + Math.sin(elapsed * 5) * 0.05;
+    var lanes = curLevel().lanes;
+    var pulse = 0.16 + Math.sin(elapsed * 5) * 0.05;
     context.save();
     context.globalAlpha = playing ? 1 : 0.65;
     for (var i = 0; i < 8; i += 1) {
-      var depth = 0.28 + ((i * 0.085 + elapsed * 0.11) % 0.68);
-      var guide = project(LANES[chosen], depth);
+      var depth = 0.28 + ((i * 0.085 + elapsed * 0.13) % 0.68);
+      var guide = project(lanes[chosen], depth);
       oval(guide.x, guide.y, 5 * guide.scale, 2.1 * guide.scale, "rgba(255,228,166," + pulse + ")");
     }
     context.restore();
   }
 
   function drawGate(gate, lane, depth, next) {
-    var narrow = lane === gate.narrow;
-    var color = narrow ? COLORS.narrow : COLORS.safe;
-    var middle = project(LANES[lane], depth);
+    var lanes = curLevel().lanes;
+    var blocked = isBlocked(gate, lane);
+    var narrow = !blocked && lane === gate.narrow;
+    var color = blocked ? COLORS.blocked : (narrow ? COLORS.narrow : COLORS.safe);
+    var middle = project(lanes[lane], depth);
     var half = halfOpening(gate, lane) * (100 + Math.pow(depth, 1.75) * 297);
     var x1 = middle.x - half;
     var x2 = middle.x + half;
@@ -482,30 +700,43 @@
       stroke([[x - 1.6 * scale, y], [x - 1.6 * scale, poleTop]], color, 1.65 * scale);
       oval(x, poleTop, 4.2 * scale, 4.2 * scale, color);
     });
-    context.beginPath();
-    context.moveTo(x1, poleTop);
-    context.quadraticCurveTo(middle.x, poleTop + 15 * scale, x2, poleTop);
-    context.lineWidth = 1.45 * scale;
-    context.strokeStyle = color;
-    context.stroke();
 
-    var lanterns = narrow ? [-1, 1] : [0];
-    lanterns.forEach(function (side) {
-      var x = middle.x + side * 13 * scale;
-      var top = poleTop + 10 * scale;
-      stroke([[x, top - 5 * scale], [x, top + 4 * scale]], color, 1.1 * scale);
-      if (lit) oval(x, top + 10 * scale, 16 * scale, 15 * scale, "rgba(255,211,112,0.28)");
-      oval(x, top + 9 * scale, 6.8 * scale, 8.1 * scale, lit ? color : (narrow ? "#ad795c" : "#4d9b9a"));
-      if (lit) oval(x, top + 7 * scale, 3.4 * scale, 3.2 * scale, "#fff1c6");
-    });
+    if (blocked) {
+      // 礁石与禁止通行交叉杆
+      path([
+        [middle.x - half * 0.72, y + 3 * scale],
+        [middle.x - half * 0.35, y - 24 * scale],
+        [middle.x + half * 0.15, y - 28 * scale],
+        [middle.x + half * 0.68, y + 3 * scale]
+      ], "#3d3138");
+      stroke([[x1 + 4 * scale, poleTop + 8 * scale], [x2 - 4 * scale, y - 6 * scale]], COLORS.blocked, 2.6 * scale);
+      stroke([[x2 - 4 * scale, poleTop + 8 * scale], [x1 + 4 * scale, y - 6 * scale]], COLORS.blocked, 2.6 * scale);
+    } else {
+      context.beginPath();
+      context.moveTo(x1, poleTop);
+      context.quadraticCurveTo(middle.x, poleTop + 15 * scale, x2, poleTop);
+      context.lineWidth = 1.45 * scale;
+      context.strokeStyle = color;
+      context.stroke();
 
-    if (next && depth > 0.55) {
+      var lanterns = narrow ? [-1, 1] : [0];
+      lanterns.forEach(function (side) {
+        var x = middle.x + side * 13 * scale;
+        var top = poleTop + 10 * scale;
+        stroke([[x, top - 5 * scale], [x, top + 4 * scale]], color, 1.1 * scale);
+        if (lit) oval(x, top + 10 * scale, 16 * scale, 15 * scale, "rgba(255,211,112,0.28)");
+        oval(x, top + 9 * scale, 6.8 * scale, 8.1 * scale, lit ? color : (narrow ? "#ad795c" : "#4d9b9a"));
+        if (lit) oval(x, top + 7 * scale, 3.4 * scale, 3.2 * scale, "#fff1c6");
+      });
+    }
+
+    if (next && depth > 0.48) {
       context.font = "700 " + Math.round(12 + 5 * scale) + "px sans-serif";
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.lineWidth = 4;
       context.strokeStyle = "#173549";
-      var label = narrow ? "+2" : "+1";
+      var label = blocked ? "×" : (narrow ? "+2" : "+1");
       context.strokeText(label, middle.x, poleTop - 13 * scale);
       context.fillStyle = color;
       context.fillText(label, middle.x, poleTop - 13 * scale);
@@ -514,15 +745,17 @@
   }
 
   function drawGates() {
+    var lv = curLevel();
     var next = nextGate();
-    for (var index = GATES.length - 1; index >= 0; index -= 1) {
-      var gate = GATES[index];
+    for (var index = lv.gates.length - 1; index >= 0; index -= 1) {
+      var gate = lv.gates[index];
       var until = gate.at - elapsed;
-      if (until > 13.0 || until < -1.6) continue;
-      var depth = 1 - until / 11;
+      if (until > lv.lookAhead + 1.5 || until < -1.4) continue;
+      var depth = 1 - until / lv.lookAhead;
       if (depth <= 0) continue;
-      drawGate(gate, 0, depth, gate === next);
-      drawGate(gate, 1, depth, gate === next);
+      for (var lane = 0; lane < lv.lanes.length; lane += 1) {
+        drawGate(gate, lane, depth, gate === next);
+      }
     }
   }
 
@@ -530,7 +763,7 @@
     trail.forEach(function (sample) {
       var age = elapsed - sample.time;
       var p = project(sample.x, 1);
-      var alpha = Math.max(0, 0.27 * (1 - age / 1.1));
+      var alpha = Math.max(0, 0.27 * (1 - age / 1.0));
       var y = p.y + 13 + age * 56;
       var x = p.x;
       var spread = age * 16;
@@ -558,32 +791,42 @@
   }
 
   function drawResult() {
-    if (!result || !result.points) return;
+    if (!result) return;
     var age = elapsed - result.at;
-    if (age > 1.6) return;
-    var center = project(LANES[result.lane], 1);
+    if (age > 1.4) return;
+    var lanes = curLevel().lanes;
+    var laneIdx = clamp(result.lane, 0, lanes.length - 1);
+    var centerPt = project(lanes[laneIdx], 1);
     context.save();
-    context.globalAlpha = 1 - age / 1.6;
-    var count = result.points === 2 ? 13 : 7;
-    for (var i = 0; i < count; i += 1) {
-      var angle = i * Math.PI * 2 / count + 0.3;
-      var radius = (12 + age * 72) * (0.78 + (i % 3) * 0.11);
-      var x = center.x + Math.cos(angle) * radius;
-      var y = center.y - 43 - age * 42 + Math.sin(angle) * radius * 0.57;
-      oval(x, y, 2.4, 2.4, i % 2 ? COLORS.narrow : COLORS.soft);
+    context.globalAlpha = 1 - age / 1.4;
+    if (result.points) {
+      var count = result.points === 2 ? 13 : 7;
+      for (var i = 0; i < count; i += 1) {
+        var angle = i * Math.PI * 2 / count + 0.3;
+        var radius = (12 + age * 72) * (0.78 + (i % 3) * 0.11);
+        var x = centerPt.x + Math.cos(angle) * radius;
+        var y = centerPt.y - 43 - age * 42 + Math.sin(angle) * radius * 0.57;
+        oval(x, y, 2.4, 2.4, i % 2 ? COLORS.narrow : COLORS.soft);
+      }
     }
     context.font = "bold 32px sans-serif";
     context.textAlign = "center";
     context.lineWidth = 5;
     context.strokeStyle = "#24354b";
-    context.strokeText("+" + result.points, center.x, center.y - 79 - age * 39);
-    context.fillStyle = result.points === 2 ? COLORS.narrow : COLORS.safe;
-    context.fillText("+" + result.points, center.x, center.y - 79 - age * 39);
+    var txt = result.points ? ("+" + result.points) : (result.hitRock ? "撞礁!" : "偏了");
+    context.strokeText(txt, centerPt.x, centerPt.y - 79 - age * 39);
+    context.fillStyle = result.points ? (result.points === 2 ? COLORS.narrow : COLORS.safe) : COLORS.blocked;
+    context.fillText(txt, centerPt.x, centerPt.y - 79 - age * 39);
     context.restore();
   }
 
   function draw() {
     context.clearRect(0, 0, WIDTH, HEIGHT);
+    context.save();
+    if (shake > 0) {
+      var amp = shake * 22;
+      context.translate((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp);
+    }
     context.lineCap = "round";
     context.lineJoin = "round";
     drawGuide();
@@ -592,24 +835,39 @@
     drawWake();
     drawBoat();
     drawResult();
+    context.restore();
   }
 
-  start.addEventListener("click", startGame);
+  start.addEventListener("click", function () {
+    var nextAttr = start.getAttribute("data-next-level");
+    var nextIdx = nextAttr != null ? parseInt(nextAttr, 10) : levelIndex;
+    if (isNaN(nextIdx)) nextIdx = levelIndex;
+    if (nextIdx === 0 && levelIndex === LEVELS.length - 1) totalLights = 0;
+    startLevel(nextIdx);
+  });
+  if (replayBtn) {
+    replayBtn.addEventListener("click", function () { startLevel(levelIndex); });
+  }
   learningNext.addEventListener("click", nextLearningQuestion);
   learningButtons.forEach(function (button, index) {
     button.addEventListener("click", function () { answerLearningQuestion(index); });
   });
   left.addEventListener("click", function () { choose(0); });
-  right.addEventListener("click", function () { choose(1); });
+  if (center) center.addEventListener("click", function () { choose(1); });
+  right.addEventListener("click", function () { choose(curLevel().lanes.length === 3 ? 2 : 1); });
   document.addEventListener("keydown", function (event) {
     if (!playing) return;
     var key = event.key.toLowerCase();
+    var three = curLevel().lanes.length === 3;
     if (key === "arrowleft" || key === "a") {
       event.preventDefault();
       choose(0);
-    } else if (key === "arrowright" || key === "d") {
+    } else if (three && (key === "arrowup" || key === "w" || key === "arrowdown" || key === "s")) {
       event.preventDefault();
       choose(1);
+    } else if (key === "arrowright" || key === "d") {
+      event.preventDefault();
+      choose(three ? 2 : 1);
     }
   });
   document.addEventListener("visibilitychange", function () { timestamp = null; });
@@ -624,8 +882,9 @@
   }
 
   updateControls();
-  setText(scoreLabel, "0");
-  setText(timeLabel, DURATION + " 秒");
-  setText(roundLabel, "1 / " + GATES.length);
+  setText(levelLabel, "1 / " + LEVELS.length);
+  setText(scoreLabel, "0 / " + LEVELS[0].target);
+  setText(timeLabel, LEVELS[0].duration + " 秒");
+  setText(roundLabel, "1 / " + LEVELS[0].gates.length);
   draw();
 }());

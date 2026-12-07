@@ -127,6 +127,7 @@ h1 {
   cursor: pointer;
   touch-action: manipulation;
 }
+.route-button[hidden] { display: none; }
 .route-button:disabled { cursor: default; color: #a1b0c1; opacity: .70; }
 .route-button:not(:disabled):hover { background: #304865; }
 .route-button[aria-pressed="true"] { color: #ffedc6; background: linear-gradient(#3c4653, #2c3340); border-color: #e0af6e; box-shadow: 0 3px 0 #171a29, inset 0 -2px #d8a968; }
