@@ -1088,7 +1088,7 @@ func _show_learn(station: String, on_done: Callable) -> void:
 	var panel := PanelContainer.new()
 	panel.name = "LearnCard"
 	panel.add_theme_stylebox_override("panel", UI.box(UI.PAPER, UI.GOLD, 17, Vector2(22, 14)))
-	_center_fixed(panel, 936, 586)
+	_center_fixed(panel, 1100, 616)
 	learn_mask.add_child(panel)
 	var root_v := VBoxContainer.new()
 	root_v.add_theme_constant_override("separation", 10)
@@ -1109,10 +1109,15 @@ func _show_learn(station: String, on_done: Callable) -> void:
 	root_v.add_child(mid)
 	var asset := str(cfg.get("asset", ""))
 	if asset != "":
+		var frame := PanelContainer.new()
+		frame.add_theme_stylebox_override("panel", UI.box(Color.WHITE, UI.LINE, 10, Vector2(10, 10)))
+		frame.custom_minimum_size = Vector2(640, 450)
+		mid.add_child(frame)
 		var tr := _art("res://assets/" + asset)
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.custom_minimum_size = Vector2(422, 240)
-		mid.add_child(tr)
+		tr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		frame.add_child(tr)
 	var notes := VBoxContainer.new()
 	notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	notes.add_theme_constant_override("separation", 14)

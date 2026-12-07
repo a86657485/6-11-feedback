@@ -25,7 +25,7 @@ THREE_QUESTIONS = {
 FIRST_LEARN = {
     "station1": {
         "title": "先看一看：事件里的反馈",
-        "asset": "textbook/p-054.png",
+        "asset": "textbook/p-054-crop.png",
         "seconds": 40,
         "lines": [
             "反馈，是人根据结果获得的信息。",
@@ -35,7 +35,7 @@ FIRST_LEARN = {
     },
     "station2": {
         "title": "先看一看：人替设备看效果",
-        "asset": "textbook/p-055.png",
+        "asset": "textbook/p-055-crop.png",
         "seconds": 40,
         "lines": [
             "爸爸检查衣服，觉得不净，再开洗。",
@@ -45,7 +45,7 @@ FIRST_LEARN = {
     },
     "station3": {
         "title": "先看一看：无反馈微波炉图缺什么",
-        "asset": "textbook/p-056.png",
+        "asset": "textbook/p-056-crop.png",
         "seconds": 45,
         "lines": [
             "这张是没有反馈的微波炉工作过程图。",
