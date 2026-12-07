@@ -5,6 +5,8 @@ signal interact_requested(id: String)
 
 const MAP_ART = preload("res://assets/locked/MB-01.png")
 const PLAYER_SHEET = preload("res://assets/locked/CHAR-player.png")
+const CHEN_NPC = preload("res://assets/placeholders/CHAR-drink-front.png")
+const CHEN_ANCHOR := Vector2(0.115, 0.78)
 const FLOOR := [
 	Vector2(0.10, 0.85), Vector2(0.25, 0.76), Vector2(0.45, 0.72),
 	Vector2(0.85, 0.70), Vector2(0.95, 0.75), Vector2(0.89, 0.91),
@@ -37,6 +39,8 @@ var _gait := 0.0
 var _picture := Rect2()
 var _floor := PackedVector2Array(FLOOR)
 var _cards: Dictionary = {}
+var _npc_chen: TextureRect
+var _npc_chen_tag: Label
 var _sprite: TextureRect
 var _interact: Button
 var _player_tag: Label
@@ -77,6 +81,21 @@ func _build_stops() -> void:
 		child.queue_free()
 	_cards.clear()
 	_nearby_id = ""
+
+	_npc_chen = TextureRect.new()
+	_npc_chen.name = "NpcChen"
+	_npc_chen.texture = CHEN_NPC
+	_npc_chen.mouse_filter = MOUSE_FILTER_IGNORE
+	_npc_chen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_npc_chen.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	add_child(_npc_chen)
+	_npc_chen_tag = _label("陈老师", 13, Color("fff8e7"))
+	_npc_chen_tag.name = "NpcChenTag"
+	var chen_tag_style := _box(Color("193732"), GUIDE)
+	chen_tag_style.content_margin_top = 0
+	chen_tag_style.content_margin_bottom = 0
+	_npc_chen_tag.add_theme_stylebox_override("normal", chen_tag_style)
+	add_child(_npc_chen_tag)
 
 	_sprite = TextureRect.new()
 	_sprite.name = "PlayerSprite"
@@ -247,8 +266,16 @@ func _interact_with_nearby() -> void:
 
 
 func _update_sprite() -> void:
-	var foot := _screen_point(_place)
 	var height := clampf(_picture.size.y * 0.16, 84.0, 124.0)
+	if _npc_chen != null:
+		var chen_foot := _screen_point(CHEN_ANCHOR)
+		var chen_h := height * 1.12
+		var chen_w := chen_h * float(CHEN_NPC.get_width()) / float(CHEN_NPC.get_height())
+		_npc_chen.size = Vector2(chen_w, chen_h)
+		_npc_chen.position = Vector2(chen_foot.x - chen_w * 0.5, chen_foot.y - chen_h)
+		_npc_chen_tag.size = Vector2(58.0, 21.0)
+		_npc_chen_tag.position = chen_foot + Vector2(-29.0, -chen_h - 24.0)
+	var foot := _screen_point(_place)
 	var frame: Rect2 = PLAYER_VIEWS[_facing]
 	_sprite.size = Vector2(height * frame.size.x / frame.size.y, height)
 	var hop := absf(sin(_gait)) * 4.0 if _is_walking else 0.0
@@ -286,6 +313,8 @@ func _draw() -> void:
 	if _walking_to_point:
 		draw_set_transform(_screen_point(_destination), 0.0, Vector2(1.0, 0.45))
 		draw_arc(Vector2.ZERO, 12.0, 0.0, TAU, 20, Color("ecfff7"), 2.0, true)
+	draw_set_transform(_screen_point(CHEN_ANCHOR), 0.0, Vector2(1.0, 0.42))
+	draw_circle(Vector2.ZERO, 16.0, Color(INK, 0.62))
 	draw_set_transform(_screen_point(_place), 0.0, Vector2(1.0, 0.45))
 	draw_circle(Vector2.ZERO, 17.0, Color(INK, 0.70))
 	draw_arc(Vector2.ZERO, 16.0, 0.0, TAU, 20, MINT, 2.0, true)

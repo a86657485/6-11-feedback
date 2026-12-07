@@ -19,9 +19,11 @@
       cache: "no-store",
       body: body ? JSON.stringify(body) : undefined
     }).then(function (res) {
-      return res.json().then(function (payload) {
+      return res.text().then(function (text) {
+        var payload = null;
+        try { payload = text ? JSON.parse(text) : {}; } catch (_e) { payload = null; }
         if (!res.ok) throw new Error((payload && payload.error) || ("http " + res.status));
-        return payload;
+        return payload || {};
       });
     });
   }
@@ -34,7 +36,7 @@
     if (typeof dialog.showModal !== "function") return false;
     dialog.id = "g6l11-boat-preview";
     dialog.setAttribute("aria-labelledby", "g6l11-boat-title");
-    dialog.style.cssText = "box-sizing:border-box;display:flex;flex-direction:column;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#101a2c;color:#ffefd5;overflow:hidden;";
+    dialog.style.cssText = "box-sizing:border-box;display:flex;flex-direction:column;position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#101a2c;color:#ffefd5;overflow:hidden;";
 
     var toolbar = doc.createElement("header");
     toolbar.style.cssText = "flex:none;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 16px;background:#1b2b40;font:16px sans-serif;";
@@ -107,10 +109,7 @@
     resetStation: function (station) { return request("POST", "/api/station/reset", { station: station }); },
     useHint: function (station, misses) { return request("POST", "/api/hint", { station: station, misses: misses || 1 }); },
     examPaper: function (challenge) {
-      return fetch("/api/exam?challenge=" + (challenge ? "1" : "0"), {
-        headers: { "X-Token": token || "" },
-        cache: "no-store"
-      }).then(function (r) { return r.json(); });
+      return request("GET", "/api/exam?challenge=" + (challenge ? "1" : "0"));
     },
     submitExam: function (responses, completed) {
       return request("POST", "/api/exam/submit", { responses: responses, completed: completed !== false });
@@ -119,10 +118,9 @@
     rewardEvent: function (progress) { return request("POST", "/api/reward/event", { progress: progress }); },
     redeem: function (itemId) { return request("POST", "/api/redeem", { itemId: itemId }); },
     roster: function (classId) {
-      return fetch("/api/roster" + (classId ? ("?classId=" + encodeURIComponent(classId)) : ""), { cache: "no-store" })
-        .then(function (r) { return r.json(); });
+      return request("GET", "/api/roster" + (classId ? ("?classId=" + encodeURIComponent(classId)) : ""));
     },
-    config: function () { return fetch("/api/config", { cache: "no-store" }).then(function (r) { return r.json(); }); }
+    config: function () { return request("GET", "/api/config"); }
   };
   global.G6L11Classroom = api;
 })(typeof window !== "undefined" ? window : globalThis);

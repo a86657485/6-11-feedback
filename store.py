@@ -56,14 +56,17 @@ class Store:
         self._init()
 
     def _conn(self):
-        conn = sqlite3.connect(self._db, check_same_thread=False)
+        conn = sqlite3.connect(self._db, timeout=30.0, check_same_thread=False)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout=10000")
         return conn
 
     def _init(self):
         with self._lock:
             conn = self._conn()
             try:
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute("PRAGMA synchronous=NORMAL")
                 conn.executescript(
                     """
                     CREATE TABLE IF NOT EXISTS states (
@@ -196,14 +199,26 @@ class Store:
         finally:
             conn.close()
 
-    def public_state(self, student_id: str) -> dict:
-        state = self.load(student_id)
+    def _merge_state(self, raw_body: str | None) -> dict:
+        if not raw_body:
+            return default_state()
+        body = json.loads(raw_body)
+        base = default_state()
+        base.update(body)
+        for sid in STATION_ORDER:
+            slot = dict(default_state()["stations"][sid])
+            slot.update(base.get("stations", {}).get(sid) or {})
+            base.setdefault("stations", {})[sid] = slot
+        return base
+
+    def _public_from_state(self, student_id: str, state: dict, identity: dict | None = None) -> dict:
         summary = summarize_attempts(
             state.get("attempts") or [],
             historical_reward=state.get("rewardEligible", False),
         )
         state["rewardEligible"] = summary["rewardEligible"]
-        identity = self.find_student(student_id)
+        if identity is None:
+            identity = self.find_student(student_id)
         display = (identity or {}).get("name") or state.get("displayName")
         class_id = (identity or {}).get("classId") or (
             student_id.split("-")[1] if student_id.startswith("guest-") else None
@@ -242,6 +257,10 @@ class Store:
             "knowledgeLine": summary["knowledgeLine"],
             "rewardLine": summary["rewardLine"],
         }
+
+    def public_state(self, student_id: str) -> dict:
+        state = self.load(student_id)
+        return self._public_from_state(student_id, state)
 
     def mark_intro(self, student_id: str) -> dict:
         with self._lock:
@@ -390,27 +409,50 @@ class Store:
 
     def set_class_exam(self, class_id: str, closed: bool) -> None:
         with self._lock:
-            for r in self.students_in_class(class_id):
-                state = self.load(r["id"])
-                state["examClosedByTeacher"] = closed
-                self._save(r["id"], state)
+            conn = self._conn()
+            try:
+                raw_rows = conn.execute("SELECT id, body FROM states").fetchall()
+                existing = {row["id"]: self._merge_state(row["body"]) for row in raw_rows}
+                target_ids = {r["id"] for r in self.students_in_class(class_id)}
+                for sid in list(existing.keys()):
+                    if sid.startswith(f"guest-{class_id}-"):
+                        target_ids.add(sid)
+                updates = []
+                for sid in target_ids:
+                    state = existing.get(sid) or default_state()
+                    state["examClosedByTeacher"] = closed
+                    if not closed and all(
+                        state["stations"][s]["passed"] and state["stations"][s]["verified"]
+                        for s in STATION_ORDER
+                    ):
+                        state["examUnlocked"] = True
+                    updates.append((sid, json.dumps(state, ensure_ascii=False)))
+                conn.executemany(
+                    "INSERT INTO states(id,body) VALUES(?,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body",
+                    updates,
+                )
+                conn.commit()
+            finally:
+                conn.close()
 
     def overview(self) -> list[dict]:
         rows = []
         seen = set()
-        for r in self.roster:
-            seen.add(r["id"])
-            pub = self.public_state(r["id"])
-            rows.append(self._overview_row(r["classId"], r["name"], pub, guest=False))
         conn = self._conn()
         try:
-            ids = [row["id"] for row in conn.execute("SELECT id FROM states").fetchall()]
+            raw_rows = conn.execute("SELECT id, body FROM states").fetchall()
         finally:
             conn.close()
-        for sid in ids:
+        state_map = {row["id"]: self._merge_state(row["body"]) for row in raw_rows}
+        for r in self.roster:
+            seen.add(r["id"])
+            st = state_map.get(r["id"]) or default_state()
+            pub = self._public_from_state(r["id"], st, identity=r)
+            rows.append(self._overview_row(r["classId"], r["name"], pub, guest=False))
+        for sid, st in state_map.items():
             if sid in seen:
                 continue
-            pub = self.public_state(sid)
+            pub = self._public_from_state(sid, st)
             rows.append(self._overview_row(pub.get("classId"), pub.get("displayName"), pub, guest=True))
         return rows
 

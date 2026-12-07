@@ -634,8 +634,13 @@ func _show_login() -> void:
 		if selected_student == "":
 			_toast("请先选姓名")
 			return
+		go.disabled = true
 		ClassroomBridge.login(selected_class, selected_student)
-		await GameState.state_changed
+		var ok: bool = await ClassroomBridge.state_sync_finished
+		if is_instance_valid(go):
+			go.disabled = false
+		if not ok or screen != "login":
+			return
 		if GameState.intro_seen:
 			_show_map()
 		else:
@@ -647,8 +652,13 @@ func _show_login() -> void:
 	guest.text = "名单外姓名（测试）"
 	guest.custom_minimum_size = Vector2(200, 40)
 	guest.pressed.connect(func():
+		guest.disabled = true
 		ClassroomBridge.login(selected_class, "", "测试生", true)
-		await GameState.state_changed
+		var ok: bool = await ClassroomBridge.state_sync_finished
+		if is_instance_valid(guest):
+			guest.disabled = false
+		if not ok or screen != "login":
+			return
 		_show_intro()
 	)
 	btn_row.add_child(guest)
@@ -914,6 +924,21 @@ func _station_page(id: String, steps: Array, active: int) -> VBoxContainer:
 	var scene := _station_art(id)
 	scene.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	station_scene.add_child(scene)
+	if id == "station1":
+		var chen_tex := _tex("res://assets/placeholders/CHAR-drink-front.png")
+		if chen_tex:
+			var chen := TextureRect.new()
+			chen.name = "ChenPortrait"
+			chen.texture = chen_tex
+			chen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			chen.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			chen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			chen.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
+			chen.offset_left = -126
+			chen.offset_right = -14
+			chen.offset_top = -268
+			chen.offset_bottom = -8
+			station_scene.add_child(chen)
 
 	var brief := PanelContainer.new()
 	brief.add_theme_stylebox_override("panel", UI.box(UI.FOREST, Color("5b7b6a"), 12, Vector2(16, 12)))
@@ -1289,8 +1314,8 @@ func _submit_s1_evidence() -> void:
 		"cupObservation": s1_cup_evidence,
 	}
 	ClassroomBridge.report_station("station1", payload)
-	await GameState.state_changed
-	if screen != "station1":
+	var ok: bool = await ClassroomBridge.state_sync_finished
+	if not ok or screen != "station1":
 		return
 	if GameState.station_verified("station1"):
 		_toast("记录已经核验。去值日室看看。")
@@ -1491,8 +1516,8 @@ func _submit_s2_evidence() -> void:
 		"mealObservation": s2_meal_clue,
 	}
 	ClassroomBridge.report_station("station2", payload)
-	await GameState.state_changed
-	if screen != "station2":
+	var ok: bool = await ClassroomBridge.state_sync_finished
+	if not ok or screen != "station2":
 		return
 	if GameState.station_verified("station2"):
 		_toast("装置和数据已经核验。去工作台作图。")
@@ -1975,8 +2000,8 @@ func _submit_s3_final() -> void:
 		"diagnosticEvidence": s3_diagnostic,
 	})
 	ClassroomBridge.report_station("station3", payload)
-	await GameState.state_changed
-	if screen != "station3":
+	var ok: bool = await ClassroomBridge.state_sync_finished
+	if not ok or screen != "station3":
 		return
 	if GameState.station_verified("station3"):
 		_toast("微波炉图已核验，考核已开放。")
@@ -2032,8 +2057,13 @@ func _show_exam() -> void:
 		submit.text = "交卷"
 		UI.emphasize(submit)
 		submit.pressed.connect(func():
+			submit.disabled = true
 			ClassroomBridge.submit_exam(exam_responses, true)
-			await GameState.state_changed
+			var ok: bool = await ClassroomBridge.state_sync_finished
+			if is_instance_valid(submit):
+				submit.disabled = false
+			if not ok:
+				return
 			_toast("已交卷。达标线待审。")
 			_show_map()
 		)
@@ -2102,9 +2132,11 @@ func _show_exam() -> void:
 		var tip := Label.new()
 		tip.text = "按顺序点积木。未点完前不交卷。"
 		box.add_child(tip)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
+		var row := HFlowContainer.new()
+		row.add_theme_constant_override("h_separation", 8)
+		row.add_theme_constant_override("v_separation", 8)
 		box.add_child(row)
+		var card_btns: Array[Button] = []
 		for c in cards:
 			var b := Button.new()
 			b.text = str(c.get("text", c))
@@ -2118,6 +2150,15 @@ func _show_exam() -> void:
 					_show_exam()
 			)
 			row.add_child(b)
+			card_btns.append(b)
+		var reset_q := Button.new()
+		reset_q.text = "重选本题"
+		reset_q.pressed.connect(func():
+			order.clear()
+			for cb in card_btns:
+				cb.disabled = false
+		)
+		box.add_child(reset_q)
 	elif q.get("type") == "match":
 		var left: Array = q.get("left", [])
 		var right: Array = q.get("right", [])
@@ -2129,6 +2170,7 @@ func _show_exam() -> void:
 		if left.size() > 0:
 			cur.text = "当前：" + str(left[0].get("text"))
 		box.add_child(cur)
+		var right_btns: Array[Button] = []
 		for r in right:
 			var b := Button.new()
 			b.text = str(r.get("text"))
@@ -2148,6 +2190,18 @@ func _show_exam() -> void:
 					cur.text = "当前：" + str(left[int(state["i"])].get("text"))
 			)
 			box.add_child(b)
+			right_btns.append(b)
+		var reset_m := Button.new()
+		reset_m.text = "重选本题"
+		reset_m.pressed.connect(func():
+			state["i"] = 0
+			state["map"].clear()
+			for rb in right_btns:
+				rb.disabled = false
+			if left.size() > 0:
+				cur.text = "当前：" + str(left[0].get("text"))
+		)
+		box.add_child(reset_m)
 	elif q.get("type") == "python_fill":
 		var tmpl := Label.new()
 		tmpl.text = str(q.get("template", "")).replace("\\n", "\n")
@@ -2332,11 +2386,11 @@ func _play_video_key(key: String) -> bool:
 		  var wrap=document.createElement('div');
 		  wrap.id='g6l11-video-overlay';
 		  wrap.setAttribute('role','dialog'); wrap.setAttribute('aria-modal','true'); wrap.setAttribute('aria-label','课堂视频');
-		  wrap.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;';
+		  wrap.style.cssText='position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;';
 		  var box=document.createElement('div');
 		  box.style.cssText='background:#111;padding:12px;border-radius:12px;max-width:90vw;';
 		  var v=document.createElement('video');
-		  v.src='%s'; v.controls=true; v.style.cssText='width:min(880px,86vw);height:auto;background:#000';
+		  v.src='%s'; v.controls=true; v.style.cssText='width:86vw;max-width:880px;height:auto;background:#000';
 		  var close=document.createElement('button');
 		  close.textContent='关闭'; close.style.cssText='display:block;margin:8px auto 0;padding:8px 16px;';
 		  function dismiss(){ v.pause(); wrap.remove(); var canvas=document.getElementById('canvas'); if(canvas) canvas.focus(); }

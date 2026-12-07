@@ -216,6 +216,73 @@ class HttpTests(unittest.TestCase):
             text = resp.read().decode()
         self.assertIn("classId", text.splitlines()[0])
 
+    def test_range_video_and_webp_mime(self):
+        import urllib.request
+        req = urllib.request.Request(
+            self._url("/assets/videos/FLOW-A_VID-HOOK-CAMPUS.mp4"),
+            headers={"Range": "bytes=0-1023"},
+        )
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            self.assertEqual(resp.status, 206)
+            self.assertEqual(resp.headers.get("Accept-Ranges"), "bytes")
+            self.assertTrue((resp.headers.get("Content-Range") or "").startswith("bytes 0-1023/"))
+            self.assertEqual(len(resp.read()), 1024)
+        with urllib.request.urlopen(self._url("/static/reward-boat/stream-dusk.webp"), timeout=5) as resp:
+            self.assertEqual(resp.status, 200)
+            self.assertEqual(resp.headers.get("Content-Type"), "image/webp")
+
+    def test_exam_close_and_reopen_unlocks_verified_students(self):
+        _, login = self._req("POST", "/api/login", {"classId": "602", "guest": True, "displayName": "闭考测试"})
+        token = login["token"]
+        self._req("POST", "/api/teacher/exam-close", {"classId": "602", "closed": True})
+        s1 = {
+            "learnDone": True,
+            "tableAnswers": {"blow": "touch_or_taste", "homework": "compare_answer"},
+            "campusEventId": "CAMPUS-1",
+            "campusProcessId": "try_adjust",
+            "campusFeedbackId": "hand_temp",
+        }
+        s2 = {
+            "learnDone": True,
+            "q1": "check_clothes",
+            "q2": "probe_food",
+            "q3": "need_human",
+            "q4Device": "temp_sensor",
+            "q4Info": "temp_data",
+        }
+        s3 = {
+            "diagramKind": "microwave",
+            "input": "setpoint_temp",
+            "output": "heat_or_not",
+            "detect": True,
+            "edgeBack": True,
+            "compute": "compare_then_command",
+            "replacedSetpoint": False,
+            "twoProcesses": ["detect", "compare"],
+            "learnDone": True,
+        }
+        self._req("POST", "/api/station", {"station": "station1", "payload": s1}, token=token)
+        self._req("POST", "/api/station", {"station": "station2", "payload": s2}, token=token)
+        _, s3_state = self._req("POST", "/api/station", {"station": "station3", "payload": s3}, token=token)
+        self.assertFalse(s3_state["examUnlocked"])
+        self._req("POST", "/api/teacher/exam-close", {"classId": "602", "closed": False})
+        _, reopened = self._req("GET", "/api/state", token=token)
+        self.assertTrue(reopened["examUnlocked"])
+
+    def test_concurrent_teacher_overview_and_logins(self):
+        from concurrent.futures import ThreadPoolExecutor
+        def worker(i: int):
+            _, lg = self._req("POST", "/api/login", {"classId": "603", "guest": True, "displayName": f"并发{i}"})
+            code, ov = self._req("GET", "/api/teacher")
+            return code, len(ov["students"]), bool(lg.get("token"))
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            results = list(pool.map(worker, range(20)))
+        self.assertEqual(len(results), 20)
+        for code, count, has_tok in results:
+            self.assertEqual(code, 200)
+            self.assertGreater(count, 0)
+            self.assertTrue(has_tok)
+
     def test_formal_roster_counts_if_present(self):
         path = Path(__file__).resolve().parents[1] / "private" / "roster.json"
         if path.is_file():

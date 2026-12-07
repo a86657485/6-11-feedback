@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 import os
+import re
 import socket
 import sys
 import traceback
@@ -77,6 +80,12 @@ class Handler(BaseHTTPRequestHandler):
             return {}
         return json.loads(raw.decode())
 
+    def _write_bytes(self, data: bytes) -> None:
+        try:
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def send_json(self, code: int, payload, ctype="application/json; charset=utf-8"):
         data = payload if isinstance(payload, (bytes, bytearray)) else _json_bytes(payload)
         self.send_response(code)
@@ -85,32 +94,72 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Lesson", "g6l11")
         self.end_headers()
-        self.wfile.write(data)
+        self._write_bytes(data)
 
     def send_file(self, path: Path, ctype: str | None = None):
         if not path.is_file():
             return self.send_json(404, {"error": "not found"})
-        data = path.read_bytes()
+        size = path.stat().st_size
         guess = ctype or {
             ".html": "text/html; charset=utf-8",
             ".js": "application/javascript; charset=utf-8",
             ".css": "text/css; charset=utf-8",
             ".json": "application/json; charset=utf-8",
             ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".webp": "image/webp",
+            ".ico": "image/x-icon",
             ".wasm": "application/wasm",
             ".pck": "application/octet-stream",
             ".svg": "image/svg+xml",
+            ".woff": "font/woff",
+            ".woff2": "font/woff2",
+            ".ttf": "font/ttf",
+            ".otf": "font/otf",
             ".mp4": "video/mp4",
             ".ogv": "video/ogg",
-        }.get(path.suffix, "application/octet-stream")
+        }.get(path.suffix.lower(), "application/octet-stream")
+        range_header = self.headers.get("Range")
+        if range_header and size > 0:
+            m = re.match(r"bytes=(\d*)-(\d*)", range_header.strip())
+            if m:
+                start_s, end_s = m.group(1), m.group(2)
+                start = int(start_s) if start_s else 0
+                end = int(end_s) if end_s else size - 1
+                if not start_s and end_s:
+                    start = max(0, size - int(end_s))
+                    end = size - 1
+                if start >= size or start > end:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.end_headers()
+                    return
+                end = min(end, size - 1)
+                length = end - start + 1
+                with path.open("rb") as f:
+                    f.seek(start)
+                    chunk = f.read(length)
+                self.send_response(206)
+                self.send_header("Content-Type", guess)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                self.send_header("Content-Length", str(len(chunk)))
+                if path.suffix.lower() in {".wasm", ".pck", ".js", ".mp4"}:
+                    self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                self._write_bytes(chunk)
+                return
+        data = path.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", guess)
+        self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(len(data)))
-        if path.suffix in {".wasm", ".pck", ".js", ".mp4"}:
+        if path.suffix.lower() in {".wasm", ".pck", ".js", ".mp4"}:
             self.send_header("Cache-Control", "no-cache")
         # Cross-origin isolation off for older Chrome (Win7) compatibility.
         self.end_headers()
-        self.wfile.write(data)
+        self._write_bytes(data)
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -295,7 +344,9 @@ class Handler(BaseHTTPRequestHandler):
             "absent",
             "latestAt",
         ]
-        lines = [",".join(headers)]
+        buf = io.StringIO()
+        writer = csv.writer(buf, lineterminator="\n")
+        writer.writerow(headers)
 
         def sort_key(r):
             return (0 if not r["absent"] else 1, r.get("classId") or "", r.get("displayName") or "")
@@ -310,8 +361,8 @@ class Handler(BaseHTTPRequestHandler):
                     return "1" if v else "0"
                 return str(v)
 
-            lines.append(
-                ",".join(
+            writer.writerow(
+                [
                     cell(x)
                     for x in [
                         r.get("classId"),
@@ -330,9 +381,9 @@ class Handler(BaseHTTPRequestHandler):
                         r.get("absent"),
                         r.get("latestAt"),
                     ]
-                )
+                ]
             )
-        return "\n".join(lines) + "\n"
+        return buf.getvalue()
 
 
 def bind_port(requested: int) -> int:
@@ -349,12 +400,17 @@ def bind_port(requested: int) -> int:
     return requested
 
 
+class LessonHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
 def make_server(app: Application, host: str, port: int) -> ThreadingHTTPServer:
     class Bound(Handler):
         pass
 
     Bound.app = app
-    httpd = ThreadingHTTPServer((host, port), Bound)
+    httpd = LessonHTTPServer((host, port), Bound)
     return httpd
 
 
@@ -386,7 +442,8 @@ def main():
                 "classroomReady": False,
             },
             ensure_ascii=False,
-        )
+        ),
+        flush=True,
     )
     try:
         httpd.serve_forever()

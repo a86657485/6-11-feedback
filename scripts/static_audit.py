@@ -29,12 +29,11 @@ for token in ('"goal"', '"answer"', '"explain"', '"misconception"', '"goalTags"'
 dig = hashlib.sha256((ROOT / "godot/assets/locked/S3-01.png").read_bytes()).hexdigest()
 if dig != "9c82ca370b0ac6d9a2d5682ba4f2f2923c28f65510a4a0f47240606347afae88":
     fail("hash mismatch S3-01")
-print("static_audit", "PASS" if ok else "FAIL")
-sys.exit(0 if ok else 1)
-
 # Student / is Godot export shell — Win7 font fallbacks required
 _export = ROOT / "godot" / "export" / "web" / "index.html"
 if _export.exists():
     et = _export.read_text(encoding="utf-8")
     if "Microsoft YaHei" not in et or "SimHei" not in et:
         fail("export index.html missing YaHei/SimHei font fallback")
+print("static_audit", "PASS" if ok else "FAIL")
+sys.exit(0 if ok else 1)

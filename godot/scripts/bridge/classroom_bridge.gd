@@ -1,6 +1,7 @@
 extends Node
 
 signal request_failed(message: String)
+signal state_sync_finished(ok: bool)
 
 var _http: HTTPRequest
 ## Serial queue so concurrent callers do not hit HTTPRequest busy.
@@ -123,9 +124,12 @@ func _pump() -> void:
 	var raw := "" if method == "GET" else JSON.stringify(body)
 	var err := _http.request(url, headers, HTTPClient.METHOD_GET if method == "GET" else HTTPClient.METHOD_POST, raw)
 	if err != OK:
+		var failed_cb := _inflight_cb
 		_busy = false
 		_inflight_cb = Callable()
 		request_failed.emit("请求失败")
+		if _is_state_cb(failed_cb):
+			state_sync_finished.emit(false)
 		_pump()
 
 
@@ -140,11 +144,19 @@ func _on_http(_result: int, code: int, _headers: PackedStringArray, raw: PackedB
 		if typeof(parsed) == TYPE_DICTIONARY and (parsed as Dictionary).has("error"):
 			msg = str((parsed as Dictionary)["error"])
 		request_failed.emit(msg)
+		if _is_state_cb(cb):
+			state_sync_finished.emit(false)
 		_pump()
 		return
 	if cb.is_valid():
 		cb.call(parsed)
+	if _is_state_cb(cb):
+		state_sync_finished.emit(true)
 	_pump()
+
+
+func _is_state_cb(cb: Callable) -> bool:
+	return cb == Callable(self, "_on_login") or cb == Callable(self, "_on_state")
 
 
 func _on_login(data: Dictionary) -> void:
