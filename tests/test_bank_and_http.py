@@ -218,6 +218,34 @@ class HttpTests(unittest.TestCase):
         )
         self.assertEqual(result["examResult"]["baseCorrect"], 16)
         self.assertTrue(result["examResult"]["knowledgePassed"])
+        self.assertEqual(result["examResult"]["wrongItems"], [])
+
+        # Submit a failing attempt to verify score feedback + answer explanations + retry support
+        _, fail_res = self._req(
+            "POST",
+            "/api/exam/submit",
+            {"responses": {"g6l11-b01": "A"}, "completed": True},
+            token=token,
+        )
+        self.assertEqual(fail_res["examResult"]["baseCorrect"], 0)
+        self.assertFalse(fail_res["examResult"]["knowledgePassed"])
+        wrongs = fail_res["examResult"]["wrongItems"]
+        self.assertEqual(len(wrongs), 16)
+        self.assertEqual(wrongs[0]["code"], "B01")
+        self.assertIn("液面", wrongs[0]["correctAnswer"])
+        self.assertTrue(wrongs[0]["explain"])
+        self.assertNotIn("misconception", wrongs[0])
+        self.assertNotIn("goal", wrongs[0])
+
+        # Retry with full correct answers again
+        _, retry_res = self._req(
+            "POST",
+            "/api/exam/submit",
+            {"responses": responses, "completed": True},
+            token=token,
+        )
+        self.assertEqual(retry_res["examResult"]["baseCorrect"], 16)
+        self.assertTrue(retry_res["examResult"]["knowledgePassed"])
         _, after = self._req("GET", "/api/state", token=token)
         self.assertEqual(after["baseCorrect"], 16)
         self.assertTrue(after["knowledgePassed"])

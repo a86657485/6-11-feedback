@@ -2100,8 +2100,7 @@ func _show_exam() -> void:
 				submit.disabled = false
 			if not ok:
 				return
-			_toast("已交卷。达标线待审。")
-			_show_map()
+			_show_exam_result()
 		)
 		box.add_child(submit)
 		_set_focus(submit)
@@ -2283,6 +2282,129 @@ func _show_exam() -> void:
 	nav.add_child(tip2)
 	_nav_back(box)
 
+
+
+func _show_exam_result() -> void:
+	screen = "exam"
+	_clear_stage()
+	var art := _art("res://assets/locked/MB-01.png")
+	art.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	art.modulate = Color("68756a")
+	stage.add_child(art)
+	var desk := PanelContainer.new()
+	desk.add_theme_stylebox_override("panel", UI.box(UI.PAPER, UI.LINE, 16, Vector2(24, 16)))
+	desk.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	desk.offset_left = 100
+	desk.offset_right = -100
+	desk.offset_top = 14
+	desk.offset_bottom = -14
+	stage.add_child(desk)
+	var root_v := VBoxContainer.new()
+	root_v.add_theme_constant_override("separation", 10)
+	desk.add_child(root_v)
+
+	var res: Dictionary = GameState.last_exam_result
+	var base_ok := int(res.get("baseCorrect", 0))
+	var base_total := int(res.get("baseTotal", 16))
+	var chal_ok := int(res.get("challengeCorrect", 0))
+	var chal_total := int(res.get("challengeTotal", 4))
+	var chal_done := bool(res.get("challengeAnswered", false))
+	var passed := bool(res.get("knowledgePassed", false))
+	var wrong_items: Array = res.get("wrongItems", [])
+
+	var banner := PanelContainer.new()
+	banner.add_theme_stylebox_override("panel", UI.box(
+		Color("e3f3eb") if passed else Color("fff2dd"),
+		Color("2c8769") if passed else Color("d9982c"),
+		12, Vector2(18, 12)
+	))
+	root_v.add_child(banner)
+	var b_col := VBoxContainer.new()
+	b_col.add_theme_constant_override("separation", 4)
+	banner.add_child(b_col)
+	var score_line := "本次成绩：基础层 %d ／ %d 题" % [base_ok, base_total]
+	if chal_done:
+		score_line += "　｜　挑战层 %d ／ %d 题（加分）" % [chal_ok, chal_total]
+	var head := _panel_label(score_line, 24)
+	head.add_theme_color_override("font_color", Color("17573f") if passed else Color("8c4b0e"))
+	b_col.add_child(head)
+	var sub_msg := "恭喜达标！可以去试玩《纸船抢灯》，也可以继续挑战提升。" if passed else "本次暂未达标（需基础 ≥ 13／16 且各部分过半）。请先看看下面的错题答案与解析，再点「重新作答」试一次！"
+	var sub := _panel_label(sub_msg, 17)
+	b_col.add_child(sub)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root_v.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 10)
+	scroll.add_child(list)
+
+	if wrong_items.is_empty():
+		var all_ok := _panel_label("太棒了！本次作答的题目全部答对，没有错题。", 19)
+		all_ok.add_theme_color_override("font_color", Color("1f7556"))
+		list.add_child(all_ok)
+	else:
+		var tip := _panel_label("错题答案与解析（共 %d 题）：" % wrong_items.size(), 18)
+		tip.add_theme_color_override("font_color", UI.TEAL)
+		list.add_child(tip)
+		for item in wrong_items:
+			var card := PanelContainer.new()
+			card.add_theme_stylebox_override("panel", UI.box(Color.WHITE, UI.LINE, 10, Vector2(14, 10)))
+			list.add_child(card)
+			var c_col := VBoxContainer.new()
+			c_col.add_theme_constant_override("separation", 4)
+			card.add_child(c_col)
+			var tag := "【未作答】" if bool(item.get("unanswered", false)) else "【答错了】"
+			var q_title := _panel_label("%s %s　%s" % [str(item.get("code", "")), tag, str(item.get("prompt", ""))], 17)
+			c_col.add_child(q_title)
+			var ans_lab := _panel_label("参考答案：" + str(item.get("correctAnswer", "")), 16)
+			ans_lab.add_theme_color_override("font_color", Color("1c6852"))
+			c_col.add_child(ans_lab)
+			var exp_lab := _panel_label("解析：" + str(item.get("explain", "")), 15)
+			exp_lab.add_theme_color_override("font_color", UI.MUTED)
+			c_col.add_child(exp_lab)
+
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 12)
+	root_v.add_child(actions)
+	var retry := Button.new()
+	retry.text = "重新作答"
+	retry.custom_minimum_size = Vector2(160, 44)
+	retry.pressed.connect(func():
+		exam_responses.clear()
+		exam_include_challenge = false
+		exam_index = 0
+		ClassroomBridge.exam_paper(false)
+	)
+	actions.add_child(retry)
+	if passed:
+		var boat := Button.new()
+		boat.text = "试玩《纸船抢灯》"
+		boat.custom_minimum_size = Vector2(190, 44)
+		boat.pressed.connect(_open_boat_preview)
+		UI.emphasize(boat)
+		actions.add_child(boat)
+		_set_focus(boat)
+		if not exam_include_challenge:
+			var ch := Button.new()
+			ch.text = "挑战提升（4题）"
+			ch.custom_minimum_size = Vector2(160, 44)
+			ch.pressed.connect(func():
+				exam_include_challenge = true
+				ClassroomBridge.exam_paper(true)
+			)
+			actions.add_child(ch)
+	else:
+		UI.emphasize(retry)
+		_set_focus(retry)
+	var back_map := Button.new()
+	back_map.text = "返回校园地图"
+	back_map.custom_minimum_size = Vector2(150, 44)
+	back_map.pressed.connect(_show_map)
+	actions.add_child(back_map)
+	_toast("已交卷：基础 %d／%d" % [base_ok, base_total])
 
 
 func _attach_exam_diagram(box: VBoxContainer, q: Dictionary) -> void:

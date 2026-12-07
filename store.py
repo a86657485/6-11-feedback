@@ -395,13 +395,20 @@ class Store:
                 },
             )
             public = self.public_state(student_id)
+            ch_answered = any(graded["byItem"].get(qid) is not None for qid in bank.CHALLENGE_IDS)
+            wrong_items = bank.review_wrong_items(graded["byItem"], include_challenge=ch_answered) if completed else []
             public["examResult"] = {
                 "baseCorrect": paper["baseCorrect"],
+                "baseTotal": len(bank.BASE_IDS),
                 "challengeCorrect": paper["challengeCorrect"],
+                "challengeTotal": len(bank.CHALLENGE_IDS),
+                "challengeAnswered": ch_answered,
+                "perGoalOk": paper.get("perGoalOk"),
                 "knowledgePassed": summary["knowledgePassed"],
                 "rewardEligible": summary["rewardEligible"],
                 "mastery": None,
                 "completed": completed,
+                "wrongItems": wrong_items,
                 "reviewStatus": "draft_pending_independent_review",
             }
             return public

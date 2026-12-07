@@ -16,6 +16,7 @@ var hint_remaining: int = 5
 var hint_used: int = 0
 var stations: Dictionary = {}
 var latest: Variant = null
+var last_exam_result: Dictionary = {}
 var reward_progress: Dictionary = {}
 var focus_target: String = "login"
 var undo_stack: Array = []
@@ -36,6 +37,7 @@ func reset_local() -> void:
 	hint_used = 0
 	stations = {}
 	latest = null
+	last_exam_result = {}
 	reward_progress = {}
 	focus_target = "login"
 	undo_stack.clear()
@@ -66,6 +68,8 @@ func apply_server(payload: Dictionary) -> void:
 	hint_used = int(state.get("hintUsed", hint_used))
 	stations = state.get("stations", stations)
 	latest = state.get("latest", latest)
+	if payload.has("examResult") and typeof(payload["examResult"]) == TYPE_DICTIONARY:
+		last_exam_result = payload["examResult"]
 	reward_progress = state.get("rewardProgress", reward_progress)
 	state_changed.emit()
 	hint_changed.emit()

@@ -431,3 +431,38 @@ def grade_paper(responses: dict) -> dict:
         "paperVersion": PAPER_VERSION,
         "reviewStatus": "draft_pending_independent_review",
     }
+
+
+def format_answer_text(q: dict) -> str:
+    ans = q.get("answer")
+    typ = q.get("type")
+    if typ in {"single_choice", "flowchart_complete", "judgment"}:
+        for opt in q.get("options") or []:
+            if opt.get("id") == ans:
+                return str(opt.get("text") or ans)
+        return str(ans)
+    if typ in {"order", "blocks"} and isinstance(ans, list):
+        return " → ".join(str(x) for x in ans)
+    if typ == "match" and isinstance(ans, dict):
+        return "；".join(f"{k} ⇒ {v}" for k, v in ans.items())
+    return str(ans or "")
+
+
+def review_wrong_items(by_item: dict, include_challenge: bool = False) -> list[dict]:
+    """Build student-facing post-submit feedback for missed items (no internal goal/misconception codes)."""
+    out: list[dict] = []
+    for q in BANK:
+        if q["tier"] == "challenge" and not include_challenge:
+            continue
+        res = by_item.get(q["id"])
+        if res is True:
+            continue
+        out.append({
+            "code": q.get("code") or q["id"],
+            "tier": q["tier"],
+            "prompt": q.get("prompt") or "",
+            "correctAnswer": format_answer_text(q),
+            "explain": q.get("explain") or "",
+            "unanswered": res is None,
+        })
+    return out
