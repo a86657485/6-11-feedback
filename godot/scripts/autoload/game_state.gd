@@ -83,7 +83,10 @@ func station_verified(id: String) -> bool:
 func push_undo(item: Dictionary) -> void:
 	undo_stack.append(item)
 
-func pop_undo() -> Dictionary:
-	if undo_stack.is_empty():
-		return {}
-	return undo_stack.pop_back()
+func pop_undo(prefix: String = "") -> Dictionary:
+	for index in range(undo_stack.size() - 1, -1, -1):
+		var item: Dictionary = undo_stack[index]
+		if str(item.get("kind", "")).begins_with(prefix):
+			undo_stack.remove_at(index)
+			return item
+	return {}

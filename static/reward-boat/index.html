@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>纸船抢灯</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="game.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <main class="game-shell">
+    <header class="game-header">
+      <h1>纸船抢灯</h1>
+      <dl class="stats" aria-label="本局进度">
+        <div class="stats-lantern"><dt>亮灯</dt><dd id="score">0</dd></div>
+        <div><dt>灯门</dt><dd id="round">0 / 7</dd></div>
+        <div><dt>剩余</dt><dd id="time">45 秒</dd></div>
+      </dl>
+    </header>
+
+    <section id="stage" class="stage" aria-label="水道和纸船">
+      <canvas id="game" aria-label="纸船、灯门和水流"></canvas>
+      <div id="screen" class="screen">
+        <div class="start-card">
+          <p id="overlay-kicker" class="kicker">一局 45 秒</p>
+          <h2 id="overlay-title">选道门，点亮水上的灯</h2>
+          <p id="overlay-copy">宽门亮一盏，窄门亮两盏。水流会推偏纸船，船会根据测到的位置自动划回来。</p>
+          <section id="learning-quiz" class="learning-quiz" aria-labelledby="learning-prompt" hidden>
+            <div class="learning-header">
+              <span id="learning-question-number"></span>
+              <span id="learning-total" class="learning-total"></span>
+            </div>
+            <h3 id="learning-prompt" tabindex="-1"></h3>
+            <div id="learning-answers" class="learning-answers">
+              <button id="learning-answer-a" type="button"></button>
+              <button id="learning-answer-b" type="button"></button>
+            </div>
+            <div id="learning-award" class="learning-award" role="status" hidden>本局学习积分 +1</div>
+            <div id="learning-feedback" class="learning-feedback" role="status"></div>
+          </section>
+          <div class="overlay-actions">
+            <button id="learning-next" class="start-button" type="button" hidden>下一题</button>
+            <button id="start" class="start-button" type="button">开船</button>
+          </div>
+        </div>
+      </div>
+      <button id="mute" class="mute-button" type="button" aria-label="关闭声音" aria-pressed="false">声音</button>
+    </section>
+
+    <div class="controls" aria-label="选择纸船的目标">
+      <button id="left" class="route-button" type="button" aria-pressed="false" disabled>
+        <span class="route-arrow" aria-hidden="true">←</span><span>选左门</span><kbd>← / A</kbd>
+      </button>
+      <button id="right" class="route-button" type="button" aria-pressed="false" disabled>
+        <span class="route-arrow" aria-hidden="true">→</span><span>选右门</span><kbd>→ / D</kbd>
+      </button>
+    </div>
+    <p id="status" class="status" role="status">选好下一道门，等纸船穿过去。</p>
+  </main>
+  <noscript><p class="script-note">请启用 JavaScript 来驾驶纸船。</p></noscript>
+</body>
+</html>
