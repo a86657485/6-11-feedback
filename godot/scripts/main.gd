@@ -73,6 +73,8 @@ var s1_campus_proc: String = ""
 var s1_campus_fb: String = ""
 var s1_learn_done: bool = false
 var s1_cup_level := 24
+var s1_blind_done: bool = false
+var s1_blind_pours: int = 0
 var s1_cup_evidence: Dictionary = {}
 
 # S2 local
@@ -263,7 +265,7 @@ func _toast(msg: String) -> void:
 
 
 func _on_request_failed(message: String) -> void:
-	if screen == "station3" and s3_phase == 7 and is_instance_valid(primary_s3_verify):
+	if screen == "station3" and s3_phase == 2 and is_instance_valid(primary_s3_verify):
 		_update_s3_verify_button(primary_s3_verify)
 	_toast(message)
 
@@ -423,6 +425,8 @@ func _reset_current() -> void:
 		if screen == "station1":
 			s1_table.clear(); s1_campus_id = ""; s1_campus_proc = ""; s1_campus_fb = ""; s1_learn_done = false; s1_step = 0
 			s1_cup_level = 24
+			s1_blind_done = false
+			s1_blind_pours = 0
 			s1_cup_evidence.clear()
 		elif screen == "station2":
 			s2_q1 = ""; s2_q2 = ""; s2_q3 = ""; s2_q4d = ""; s2_q4i = ""; s2_learn_done = false; s2_step = 0; s2_observe_played = false
@@ -430,6 +434,7 @@ func _reset_current() -> void:
 		elif screen == "station3":
 			s3_input = ""; s3_output = ""; s3_detect = false; s3_edge = false; s3_compute = ""; s3_replaced = false; s3_two.clear(); s3_learn_done = false
 			s3_phase = 0
+			s3_flow_passed = false
 			s3_lab_case = 1
 			s3_lab_results.clear()
 			s3_draft_plan.clear()
@@ -1172,7 +1177,52 @@ func _show_s1() -> void:
 
 
 func _show_s1_cup(box: VBoxContainer) -> void:
-	box.add_child(_panel_label("倒到标线，什么时候该停？", 25))
+	if not s1_blind_done:
+		box.add_child(_panel_label("第一回挑战：挡住杯子盲倒（无反馈）", 25))
+		box.add_child(_panel_label("杯子被挡住了，看不见液面！你能猜准停在 60 格标线吗？", 17))
+		var cover := PanelContainer.new()
+		cover.custom_minimum_size = Vector2(260, 150)
+		cover.add_theme_stylebox_override("panel", UI.box(UI.FOREST, UI.GOLD, 12, Vector2(18, 16)))
+		box.add_child(cover)
+		var cv := VBoxContainer.new()
+		cv.alignment = BoxContainer.ALIGNMENT_CENTER
+		cv.add_theme_constant_override("separation", 6)
+		cover.add_child(cv)
+		var q_mark := _panel_label("？ 杯子已挡住（看不到液面）", 21)
+		q_mark.add_theme_color_override("font_color", UI.GOLD)
+		cv.add_child(q_mark)
+		var pour_cnt := _panel_label("你已倒了 %d 次（目标 60 格）" % s1_blind_pours, 16)
+		pour_cnt.add_theme_color_override("font_color", UI.WHITE)
+		cv.add_child(pour_cnt)
+		_station_visual("？ 格", "挡住倒奶（无反馈）")
+		var btn_row := HBoxContainer.new()
+		btn_row.add_theme_constant_override("separation", 12)
+		box.add_child(btn_row)
+		var b_pour := Button.new()
+		b_pour.text = "再倒一点"
+		b_pour.custom_minimum_size = Vector2(150, 44)
+		UI.emphasize(b_pour)
+		b_pour.pressed.connect(func():
+			s1_blind_pours += 1
+			_toast("倒了一点，但看不见液面到哪了……")
+			_show_s1()
+		)
+		btn_row.add_child(b_pour)
+		var b_reveal := Button.new()
+		b_reveal.text = "觉得够了，拿开遮挡看结果！"
+		b_reveal.disabled = s1_blind_pours == 0
+		b_reveal.custom_minimum_size = Vector2(230, 44)
+		b_reveal.pressed.connect(func():
+			var guess_lvl := clampi(18 + s1_blind_pours * 19, 18, 95)
+			var verdict := "只到了 %d 格，还差不少！" % guess_lvl if guess_lvl < 52 else ("超过了 %d 格，满出来啦！" % guess_lvl if guess_lvl > 68 else "正好到了 %d 格！但靠猜可不够准。" % guess_lvl)
+			s1_blind_done = true
+			s1_cup_evidence["blindPours"] = s1_blind_pours
+			_toast("结果：" + verdict + "没有反馈就不知道效果，现在看着液面再倒一次！")
+			_show_s1()
+		)
+		btn_row.add_child(b_reveal)
+		return
+	box.add_child(_panel_label("第二回：看着液面倒（有反馈）", 25))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	box.add_child(row)
@@ -1614,7 +1664,9 @@ func _station_picker_focus(pickers: Array[OptionButton], next: Button, waiting: 
 # ---------- S3 ----------
 const FeedbackExperiment := preload("res://scripts/feedback_experiment.gd")
 const FeedbackRunView := preload("res://scripts/feedback_run_view.gd")
-const S3_STAGES := ["先预测", "原方案实验", "找问题", "补全反馈图", "写比较规则", "同条件复测", "用记录解释", "核验记录"]
+const FeedbackFlowCanvas := preload("res://scripts/feedback_flow_canvas.gd")
+const S3_STAGES := ["体验无反馈", "动手画反馈流程图", "核验提交"]
+var s3_flow_passed: bool = false
 
 
 func _show_s3() -> void:
@@ -1625,30 +1677,71 @@ func _show_s3() -> void:
 			_show_s3()
 		)
 		return
+	s3_phase = clampi(s3_phase, 0, S3_STAGES.size() - 1)
 	var box := _station_page("station3", S3_STAGES, s3_phase)
 	_station_review(box, "station3")
-	if s3_phase >= 3:
-		_station_more_action("点播回边说明（K）", func():
-			if _play_video_key("K"):
-				s3_edge_played = true
-		)
-	if s3_phase >= 5:
-		_station_more_action("修改回传位置", func(): _s3_open_phase(3))
-		_station_more_action("修改比较规则", func(): _s3_open_phase(4))
-	if s3_phase >= 6 and _s3_has_valid_trial():
-		_station_more_action("试跑高于期望", func():
-			s3_lab_case = 2
-			_s3_open_phase(5)
-		)
+	_station_more_action("点播回边说明（K）", func():
+		if _play_video_key("K"):
+			s3_edge_played = true
+	)
 	match s3_phase:
-		0: _s3_render_prediction(box)
-		1: _s3_render_original(box)
-		2: _s3_render_diagnosis(box)
-		3: _s3_render_return_path(box)
-		4: _s3_render_rule(box)
-		5: _s3_render_retest(box)
-		6: _s3_render_explanation(box)
-		7: _s3_render_verification(box)
+		0: _s3_render_open_loop_demo(box)
+		1: _s3_render_flow_workshop(box)
+		_: _s3_render_verification(box)
+
+
+func _s3_render_open_loop_demo(box: VBoxContainer) -> void:
+	box.add_child(_panel_label("先看老微波炉为什么会把饭热过头？", 25))
+	box.add_child(_panel_label("老图只有「按时间和挡位加热」，没有检测温度也没有反馈回边。", 17))
+	var before: Dictionary = FeedbackExperiment.run_trial(60, 1, {"detect": false, "edgeBack": false, "compute": "time_only", "output": "heat_or_not", "input": "", "replacedSetpoint": false})
+	_s3_comparison_card(box, "无反馈老微波炉运行结果", [
+		"期望温度：60 ℃ ｜ 饭盒此刻已经是 60 ℃",
+		"结果：因为没有反馈，老微波炉依然继续加热到 %d ℃ 过热了！" % int(before["timerNext"]),
+	])
+	_station_visual("%d ℃" % int(before["timerNext"]), "无反馈：继续加热！", true)
+	_station_primary(box, "去动手画「含反馈的流程图」→", func():
+		s3_diagnostic["prediction"] = "继续加热"
+		s3_diagnostic["diagnosis"] = "not_used"
+		_s3_open_phase(1)
+	)
+
+
+func _s3_render_flow_workshop(box: VBoxContainer) -> void:
+	box.add_child(_panel_label("动手画：含反馈的微波炉工作过程示意图", 22))
+	var canvas_ctrl := FeedbackFlowCanvas.new()
+	canvas_ctrl.custom_minimum_size = Vector2(0, 405)
+	canvas_ctrl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(canvas_ctrl)
+	var next_btn := _station_primary(box, "启动试跑两组通过后，去核验 →", func():
+		_s3_open_phase(2)
+	, s3_flow_passed)
+	canvas_ctrl.diagram_changed.connect(func(st: Dictionary):
+		s3_input = str(st.get("input", ""))
+		s3_compute = str(st.get("compute", ""))
+		s3_output = str(st.get("output", ""))
+		s3_detect = bool(st.get("detect", false))
+		s3_edge = bool(st.get("edgeBack", false))
+		s3_replaced = bool(st.get("replacedSetpoint", false))
+		s3_flow_passed = bool(st.get("isComplete", false)) and int(st.get("simCasesPassed", 0)) >= 2
+		if is_instance_valid(next_btn):
+			next_btn.disabled = not s3_flow_passed
+			if s3_flow_passed:
+				next_btn.text = "✓ 闭环流程图已画通！进入核验 →"
+				_set_focus(next_btn)
+	)
+	canvas_ctrl.sim_verified.connect(func(ok: bool, summary: String):
+		if ok:
+			s3_flow_passed = true
+			s3_diagnostic["explanation"] = "compared"
+			s3_lab_results[0] = FeedbackExperiment.run_trial(60, 0, _s3_control_plan())
+			s3_lab_results[1] = FeedbackExperiment.run_trial(60, 1, _s3_control_plan())
+			_station_visual("60 ℃ 自动停", "闭环反馈生效", false)
+			_toast("太棒了！你画的反馈流程图试跑成功！")
+		elif summary.begins_with("正在运行"):
+			_station_visual("运行中", "沿流程图测试", false)
+		else:
+			_station_visual("需调整", summary.left(14), true)
+	)
 
 
 func _s3_open_phase(phase: int) -> void:
