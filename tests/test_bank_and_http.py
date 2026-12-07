@@ -100,6 +100,18 @@ class StationTests(unittest.TestCase):
         }
         self.assertTrue(evaluate("station3", good)["passed"])
 
+    def test_station_options_not_all_first(self):
+        from stations import public_station_bootstrap
+        boot = public_station_bootstrap()
+        s2 = boot["s2"]["options"]
+        self.assertNotEqual(s2["q1"][0]["id"], "check_clothes")
+        self.assertNotEqual(s2["q2"][0]["id"], "probe_food")
+        self.assertNotEqual(s2["q3"][0]["id"], "need_human")
+        s3 = boot["s3"]
+        self.assertNotEqual(s3["inputOptions"][0]["id"], "setpoint_temp")
+        self.assertNotEqual(s3["outputOptions"][0]["id"], "heat_or_not")
+        self.assertNotEqual(s3["computeOptions"][0]["id"], "compare_then_command")
+
 
 class HttpTests(unittest.TestCase):
     @classmethod

@@ -81,11 +81,11 @@ S1_TABLE = [
 ]
 
 S1_FEEDBACK_OPTIONS = [
-    {"id": "observe_level", "text": "观察杯子的液面／水平面"},
-    {"id": "touch_or_taste", "text": "尝试或触碰食物判断温度"},
-    {"id": "compare_answer", "text": "与答案对比"},
     {"id": "copy_process", "text": "把过程再写一遍"},  # trap
+    {"id": "touch_or_taste", "text": "尝试或触碰食物判断温度"},
     {"id": "machine_self", "text": "机器自己已经知道结果"},  # trap M1
+    {"id": "observe_level", "text": "观察杯子的液面／水平面"},
+    {"id": "compare_answer", "text": "与答案对比"},
 ]
 
 S1_CAMPUS = {
@@ -107,17 +107,17 @@ S1_CAMPUS = {
 }
 
 S1_CAMPUS_PROCESS = [
-    {"id": "try_adjust", "text": "接一点→用手背试温→偏烫／偏凉再调整再接"},
-    {"id": "pour_scale", "text": "倒少了继续倒，倒过了倒出一点"},
-    {"id": "check_score", "text": "对过记分表发现错了，再改正"},
     {"id": "just_pour", "text": "一直倒，不问结果"},
+    {"id": "pour_scale", "text": "倒少了继续倒，倒过了倒出一点"},
+    {"id": "try_adjust", "text": "接一点→用手背试温→偏烫／偏凉再调整再接"},
+    {"id": "check_score", "text": "对过记分表发现错了，再改正"},
 ]
 
 S1_CAMPUS_FEEDBACK = [
-    {"id": "hand_temp", "text": "手感到的温度信息，据此调整是否继续接／换口"},
+    {"id": "machine_knows", "text": "直饮机自己已经反馈好了"},
     {"id": "eye_scale", "text": "眼睛看刻度／液面"},
     {"id": "compare_score", "text": "与记分／答案对比"},
-    {"id": "machine_knows", "text": "直饮机自己已经反馈好了"},
+    {"id": "hand_temp", "text": "手感到的温度信息，据此调整是否继续接／换口"},
 ]
 
 # S2 answers
@@ -131,30 +131,30 @@ S2_OK = {
 
 S2_OPTIONS = {
     "q1": [
-        {"id": "check_clothes", "text": "检查洗过的衣服，发现不够干净"},
         {"id": "machine_beep", "text": "洗衣机自己响一声就知道"},
+        {"id": "check_clothes", "text": "检查洗过的衣服，发现不够干净"},
         {"id": "guess", "text": "随便猜一下"},
     ],
     "q2": [
-        {"id": "probe_food", "text": "试探食物，觉得不够热"},
         {"id": "timer_only", "text": "只看加热时间到没到"},
         {"id": "ignore", "text": "不用管，直接再按一次"},
+        {"id": "probe_food", "text": "试探食物，觉得不够热"},
     ],
     "q3": [
-        {"id": "need_human", "text": "要靠人去获取反馈信息"},
         {"id": "already_system", "text": "机器自己已经有反馈了"},
+        {"id": "need_human", "text": "要靠人去获取反馈信息"},
         {"id": "no_feedback", "text": "这里完全没有反馈这件事"},
     ],
     "q4_device": [
-        {"id": "temp_sensor", "text": "增加检测食物温度的装置"},
-        {"id": "clean_sensor", "text": "增加检测干净程度／水质的装置"},
         {"id": "louder_beep", "text": "只把提示音开大一点"},
+        {"id": "temp_sensor", "text": "增加检测食物温度的装置"},
         {"id": "drink_stand", "text": "改成画直饮水图"},  # trap — not S3 substitute
+        {"id": "clean_sensor", "text": "增加检测干净程度／水质的装置"},
     ],
     "q4_info": [
-        {"id": "temp_data", "text": "检测到的温度数据"},
-        {"id": "clean_data", "text": "检测到的干净程度／水质数据"},
         {"id": "color_only", "text": "只看外壳颜色"},
+        {"id": "clean_data", "text": "检测到的干净程度／水质数据"},
+        {"id": "temp_data", "text": "检测到的温度数据"},
     ],
 }
 
@@ -316,23 +316,23 @@ def public_station_bootstrap() -> dict:
         "s2": {"options": S2_OPTIONS},
         "s3": {
             "inputOptions": [
-                {"id": "setpoint_temp", "text": "希望达到的温度（期望值）"},
                 {"id": "heat_time_only", "text": "只写加热时间"},
+                {"id": "setpoint_temp", "text": "希望达到的温度（期望值）"},
                 {"id": "drink_temp", "text": "直饮水温度（错误顶替）"},
             ],
             "outputOptions": [
-                {"id": "heat_or_not", "text": "加热或不加热 → 食物温度"},
                 {"id": "beep_only", "text": "只发出提示音"},
+                {"id": "heat_or_not", "text": "加热或不加热 → 食物温度"},
             ],
             "computeOptions": [
-                {"id": "compare_then_command", "text": "检测数据与期望值比较，再生成指令"},
                 {"id": "time_only", "text": "仍按挡位和加热时间生成指令"},
                 {"id": "replace_setpoint", "text": "只用检测数据，删掉设定期望值"},
+                {"id": "compare_then_command", "text": "检测数据与期望值比较，再生成指令"},
             ],
             "twoProcessOptions": [
+                {"id": "paint", "text": "给外壳换颜色"},
                 {"id": "detect", "text": "对食物温度进行检测"},
                 {"id": "compare", "text": "对检测到的数据与期望值比较"},
-                {"id": "paint", "text": "给外壳换颜色"},
             ],
             "baseImage": "locked/S3-01.png",
             "note": "S3-01 仅作无反馈底；不得当 K 回边底，也不得与 L 共用。",

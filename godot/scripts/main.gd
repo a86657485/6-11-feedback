@@ -1217,14 +1217,17 @@ func _show_s1_cup(box: VBoxContainer) -> void:
 		))
 	else:
 		readings.add_child(_panel_label("靠哪条信息，你知道现在该停了？"))
-		_s1_cup_option(box, "我看到液面到了标线", func():
+		var on_act := func():
+			_toast("按按钮是做过的动作。要判断结果，再看杯中有什么变化。")
+		var on_obs := func():
 			s1_cup_evidence["feedback"] = "observed_level"
 			_toast("把你刚看到的结果记进反馈栏。")
 			_show_s1()
-		)
-		_s1_cup_option(box, "我刚才按过倒牛奶", func():
-			_toast("按按钮是做过的动作。要判断结果，再看杯中有什么变化。")
-		)
+		for item in _shuffle_choices([
+			{"key": "act", "text": "我刚才按过倒牛奶", "fn": on_act},
+			{"key": "obs", "text": "我看到液面到了标线", "fn": on_obs},
+		], "s1_cup_fb"):
+			_s1_cup_option(box, str(item["text"]), item["fn"])
 
 
 func _s1_cup_option(box: VBoxContainer, copy: String, action: Callable) -> Button:
@@ -1280,7 +1283,7 @@ func _show_s1_table(box: VBoxContainer, cfg: Dictionary) -> void:
 				else:
 					s1_table[id] = choice
 			_station_picker_focus(pickers, advance, waiting)
-		)
+		, "s1_table_" + id)
 		var feedback := VBoxContainer.new()
 		feedback.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		feedback.size_flags_stretch_ratio = 1.35
@@ -1540,14 +1543,30 @@ func _submit_s2_evidence() -> void:
 			_toast(_miss_tip("station2"))
 
 
-func _station_picker(options: Array, selected: String, change: Callable) -> OptionButton:
+func _shuffle_choices(items: Array, salt: String) -> Array:
+	var keyed: Array = []
+	var sid := GameState.student_id if not GameState.student_id.is_empty() else "default"
+	for idx in range(items.size()):
+		var it = items[idx]
+		var k := str(it.get("id", it.get("key", it.get("text", idx)))) if typeof(it) == TYPE_DICTIONARY else str(idx)
+		var h := (sid + "|" + salt + "|" + k).sha256_text()
+		keyed.append({"h": h, "v": it})
+	keyed.sort_custom(func(a, b): return str(a["h"]) < str(b["h"]))
+	var out: Array = []
+	for pair in keyed:
+		out.append(pair["v"])
+	return out
+
+
+func _station_picker(options: Array, selected: String, change: Callable, salt: String = "") -> OptionButton:
 	var picker := OptionButton.new()
 	picker.fit_to_longest_item = false
 	picker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	picker.custom_minimum_size.y = 38
 	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	picker.add_item("请选择")
-	for option in options:
+	var ordered := _shuffle_choices(options, salt) if not salt.is_empty() else options
+	for option in ordered:
 		var id := str(option.get("id", ""))
 		picker.add_item(str(option.get("text", option.get("event", ""))))
 		var idx := picker.item_count - 1
@@ -1571,7 +1590,7 @@ func _station_field_picker(box: VBoxContainer, title: String, options: Array, fi
 			GameState.push_undo({"kind": kind, "field": field, "prev": previous})
 			set(field, choice)
 		refresh.call()
-	)
+	, kind + "_" + field)
 	group.add_child(picker)
 	return picker
 
@@ -1686,9 +1705,13 @@ func _s3_render_original(box: VBoxContainer) -> void:
 func _s3_render_diagnosis(box: VBoxContainer) -> void:
 	box.add_child(_panel_label("设备为什么还在加热？", 27))
 	box.add_child(_panel_label("温度计已有读数，试跑时设备仍然只看剩余时间。", 18))
-	_s3_choice(box, "温度读数没有参与计算", func(): _s3_check_diagnosis("not_used"))
-	_s3_choice(box, "温度计还没测到温度", func(): _s3_check_diagnosis("not_detected"))
-	_s3_choice(box, "声音太小，设备没听见", func(): _s3_check_diagnosis("quiet"))
+	for item in _shuffle_choices([
+		{"key": "not_detected", "text": "温度计还没测到温度", "reason": "not_detected"},
+		{"key": "not_used", "text": "温度读数没有参与计算", "reason": "not_used"},
+		{"key": "quiet", "text": "声音太小，设备没听见", "reason": "quiet"},
+	], "s3_diag"):
+		var reason := str(item["reason"])
+		_s3_choice(box, str(item["text"]), func(): _s3_check_diagnosis(reason))
 
 
 func _s3_check_diagnosis(reason: String) -> void:
@@ -1706,20 +1729,24 @@ func _s3_render_return_path(box: VBoxContainer) -> void:
 	if s3_input.is_empty():
 		box.add_child(_panel_label("输入端要保留哪个设定？", 27))
 		box.add_child(_panel_label("小安希望饭盒达到 60 ℃。把这条要求放进图里。", 18))
-		for option in cfg.get("inputOptions", []):
+		for option in _shuffle_choices(cfg.get("inputOptions", []), "s3_input"):
 			_s3_choice(box, str(option["text"]), _s3_choose_plan_field.bind("s3_input", str(option["id"])))
 		return
 	if s3_output.is_empty():
 		box.add_child(_panel_label("机器最后需要控制什么？", 27))
 		box.add_child(_panel_label("想一想。哪种指令能改变饭盒的温度？", 18))
-		for option in cfg.get("outputOptions", []):
+		for option in _shuffle_choices(cfg.get("outputOptions", []), "s3_output"):
 			_s3_choice(box, str(option["text"]), _s3_choose_plan_field.bind("s3_output", str(option["id"])))
 		return
 	box.add_child(_panel_label("把实测温度送到哪里？", 27))
 	_s3_plan_summary(box)
-	_s3_choice(box, "送回计算端", func(): _s3_connect_return("calculate"))
-	_s3_choice(box, "只送到提示灯", func(): _s3_connect_return("indicator"))
-	_s3_choice(box, "只显示在外壳上", func(): _s3_connect_return("display"))
+	for item in _shuffle_choices([
+		{"key": "indicator", "text": "只送到提示灯", "dest": "indicator"},
+		{"key": "calculate", "text": "送回计算端", "dest": "calculate"},
+		{"key": "display", "text": "只显示在外壳上", "dest": "display"},
+	], "s3_return"):
+		var dest := str(item["dest"])
+		_s3_choice(box, str(item["text"]), func(): _s3_connect_return(dest))
 
 
 func _s3_choose_plan_field(field: String, value: String) -> void:
@@ -1753,7 +1780,7 @@ func _s3_render_rule(box: VBoxContainer) -> void:
 	box.add_child(_panel_label("有了两种温度，用哪条规则？", 27))
 	_s3_plan_summary(box)
 	var cfg: Dictionary = GameState.config.get("stations", {}).get("s3", {})
-	for option in cfg.get("computeOptions", []):
+	for option in _shuffle_choices(cfg.get("computeOptions", []), "s3_compute"):
 		var rule := str(option["id"])
 		_s3_choice(box, str(option["text"]), func():
 			_s3_change_plan("s3_compute", rule)
@@ -1824,9 +1851,13 @@ func _s3_render_explanation(box: VBoxContainer) -> void:
 	var low: Dictionary = s3_lab_results.get(0, {})
 	if not low.is_empty():
 		box.add_child(_panel_label("再看另一组。%s，设备%s。" % [low["comparison"], low["command"]], 16))
-	_s3_choice(box, "实测值送回，与期望值比较后已达到", func(): _s3_check_explanation("compared"))
-	_s3_choice(box, "剩余时间刚好用完了", func(): _s3_check_explanation("timer"))
-	_s3_choice(box, "只要测到温度就应该停", func(): _s3_check_explanation("sensor_only"))
+	for item in _shuffle_choices([
+		{"key": "timer", "text": "剩余时间刚好用完了", "reason": "timer"},
+		{"key": "compared", "text": "实测值送回，与期望值比较后已达到", "reason": "compared"},
+		{"key": "sensor_only", "text": "只要测到温度就应该停", "reason": "sensor_only"},
+	], "s3_explain"):
+		var reason := str(item["reason"])
+		_s3_choice(box, str(item["text"]), func(): _s3_check_explanation(reason))
 
 
 func _s3_check_explanation(reason: String) -> void:
@@ -1844,7 +1875,7 @@ func _s3_render_verification(box: VBoxContainer) -> void:
 	var cfg: Dictionary = GameState.config.get("stations", {}).get("s3", {})
 	var picks := VBoxContainer.new()
 	box.add_child(picks)
-	for option in cfg.get("twoProcessOptions", []):
+	for option in _shuffle_choices(cfg.get("twoProcessOptions", []), "s3_two"):
 		var choice := CheckBox.new()
 		var id := str(option["id"])
 		choice.text = str(option["text"])
