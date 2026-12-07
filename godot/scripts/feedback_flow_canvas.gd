@@ -25,18 +25,24 @@ var edge_to_detect: bool = false
 var edge_to_input: bool = false
 var selected_slot: String = "input"
 var selected_port: String = ""  # "temp_out" or "detect_left"
+var dragging_port: String = ""
+var drag_mouse_pos: Vector2 = Vector2.ZERO
 
+var target_temp: int = 60
+var live_temp: float = 28.0
 var sim_running: bool = false
-var sim_case: int = 0  # 0 = 28C cold meal, 1 = 66C warm meal
+var sim_case: int = 0  # 0 = 28C cold meal, 1 = 76C warm meal
 var sim_progress: float = 0.0
 var sim_passed_cases: Dictionary = {}
-var sim_message: String = "点上方空槽填入内容，再依次点小点连出「反馈」回边！"
+var sim_message: String = "点上方空槽填入内容，再按住小点拖出「反馈」回边！"
 var sim_error: bool = false
 
 var _canvas: Control
 var _status_lab: Label
 var _palette_box: HFlowContainer
 var _palette_title: Label
+var _temp_slider: HSlider
+var _temp_val_lab: Label
 var _btn_sim_cold: Button
 var _btn_sim_warm: Button
 var _undo_stack: Array = []
@@ -106,17 +112,46 @@ func _ready() -> void:
 	_palette_box.add_theme_constant_override("v_separation", 6)
 	pal_v.add_child(_palette_box)
 
-	# Live simulation controls
+	# Target temperature slider + live simulation controls
+	var slider_row := HBoxContainer.new()
+	slider_row.add_theme_constant_override("separation", 10)
+	root_v.add_child(slider_row)
+	var s_lbl := Label.new()
+	s_lbl.text = "拖动设定目标温度："
+	s_lbl.add_theme_font_size_override("font_size", 14)
+	s_lbl.add_theme_color_override("font_color", INK)
+	slider_row.add_child(s_lbl)
+	_temp_slider = HSlider.new()
+	_temp_slider.min_value = 45
+	_temp_slider.max_value = 75
+	_temp_slider.step = 5
+	_temp_slider.value = target_temp
+	_temp_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_temp_slider.value_changed.connect(func(v: float):
+		target_temp = int(v)
+		_temp_val_lab.text = "%d ℃" % target_temp
+		_btn_sim_cold.text = "启动试跑①：凉饭 28℃（目标 %d℃）" % target_temp
+		_btn_sim_warm.text = "启动试跑②：热饭 80℃（目标 %d℃）" % target_temp
+		_canvas.queue_redraw()
+	)
+	slider_row.add_child(_temp_slider)
+	_temp_val_lab = Label.new()
+	_temp_val_lab.text = "%d ℃" % target_temp
+	_temp_val_lab.custom_minimum_size = Vector2(56, 0)
+	_temp_val_lab.add_theme_font_size_override("font_size", 16)
+	_temp_val_lab.add_theme_color_override("font_color", UI.TEAL)
+	slider_row.add_child(_temp_val_lab)
+
 	var sim_bar := HBoxContainer.new()
 	sim_bar.add_theme_constant_override("separation", 10)
 	root_v.add_child(sim_bar)
 	_btn_sim_cold = Button.new()
-	_btn_sim_cold.text = "启动试跑①：凉饭 28℃（目标 60℃）"
+	_btn_sim_cold.text = "启动试跑①：凉饭 28℃（目标 %d℃）" % target_temp
 	_btn_sim_cold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_sim_cold.pressed.connect(func(): _run_sim(0))
 	sim_bar.add_child(_btn_sim_cold)
 	_btn_sim_warm = Button.new()
-	_btn_sim_warm.text = "启动试跑②：已热 66℃（目标 60℃）"
+	_btn_sim_warm.text = "启动试跑②：热饭 80℃（目标 %d℃）" % target_temp
 	_btn_sim_warm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_btn_sim_warm.pressed.connect(func(): _run_sim(1))
 	sim_bar.add_child(_btn_sim_warm)
@@ -229,7 +264,7 @@ func _slot_options(slot: String) -> Array:
 		"input":
 			return _shuffle([
 				{"id": "heat_time_only", "text": "只写加热时间"},
-				{"id": "setpoint_temp", "text": "设定的温度阈值（60℃）"},
+				{"id": "setpoint_temp", "text": "设定的温度阈值（%d℃）" % target_temp},
 				{"id": "drink_temp", "text": "直饮水温度"},
 			], "flow_in")
 		"compute":
@@ -324,7 +359,8 @@ func _run_sim(case_idx: int) -> void:
 	sim_case = case_idx
 	sim_running = true
 	sim_progress = 0.0
-	var temp_start := 28 if case_idx == 0 else 66
+	var temp_start := 28 if case_idx == 0 else 80
+	live_temp = float(temp_start)
 	if not _is_diagram_correct():
 		var reason := _diagnose_diagram()
 		_set_status("试跑发现问题：" + reason, true)
@@ -332,9 +368,9 @@ func _run_sim(case_idx: int) -> void:
 	else:
 		sim_verified.emit(false, "正在运行闭环测试…")
 		if case_idx == 0:
-			_set_status("正在运行（%d℃ 凉饭）：检测→送回→比较(28<60)→加热至60℃→自动停止！" % temp_start, false)
+			_set_status("正在运行（%d℃ 凉饭）：检测→送回→比较(%d<%d)→加热至%d℃→自动停止！" % [temp_start, temp_start, target_temp, target_temp], false)
 		else:
-			_set_status("正在运行（%d℃ 热饭）：检测→送回→比较(66≥60)→不加热，防止过热！" % temp_start, false)
+			_set_status("正在运行（%d℃ 热饭）：检测→送回→比较(%d≥%d)→不加热，防止过热！" % [temp_start, temp_start, target_temp], false)
 	_canvas.queue_redraw()
 
 
@@ -360,20 +396,27 @@ func _process(delta: float) -> void:
 	if not sim_running:
 		return
 	sim_progress += delta * 0.42
+	if _is_diagram_correct():
+		if sim_case == 0:
+			live_temp = lerpf(28.0, float(target_temp), clampf(sim_progress * 1.15, 0.0, 1.0))
+		else:
+			live_temp = 80.0
+	else:
+		live_temp = lerpf(28.0 if sim_case == 0 else 80.0, 96.0, clampf(sim_progress, 0.0, 1.0))
 	if sim_progress >= 1.0:
 		sim_progress = 1.0
 		sim_running = false
 		if _is_diagram_correct():
 			sim_passed_cases[sim_case] = true
 			if sim_case == 0:
-				_btn_sim_cold.text = "✓ 试跑①通过：28℃ 自动加热到 60℃ 停"
+				_btn_sim_cold.text = "✓ 试跑①通过：28℃ 自动加热到 %d℃ 停" % target_temp
 			else:
-				_btn_sim_warm.text = "✓ 试跑②通过：66℃ 比较后不加热"
+				_btn_sim_warm.text = "✓ 试跑②通过：80℃ 比较后不加热"
 			if sim_passed_cases.size() >= 2:
 				_set_status("✓ 闭环反馈流程图两组试跑全部通过！现在可以点底部按钮去核验。", false)
 				sim_verified.emit(true, "两组闭环试跑均通过")
 			else:
-				var other := "试跑②（66℃热饭）" if sim_case == 0 else "试跑①（28℃凉饭）"
+				var other := "试跑②（80℃热饭）" if sim_case == 0 else "试跑①（28℃凉饭）"
 				_set_status("✓ 本组试跑成功！再点「%s」测试另一组。" % other, false)
 				sim_verified.emit(false, "还需完成另一组试跑")
 			_emit_state()
@@ -411,27 +454,50 @@ func _compute_layout() -> void:
 
 
 func _on_canvas_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
-		return
 	_compute_layout()
-	var pos: Vector2 = event.position
-
-	# 1. Check port clicks first (radius 34px for easy student tapping)
-	for pname in ["temp_out", "detect_right", "detect_left", "input_fb"]:
-		var pt: Vector2 = _port_points.get(pname, Vector2(-999, -999))
-		if pos.distance_to(pt) <= 34.0:
-			_handle_port_click(pname)
-			return
-
-	# 2. Check slot box clicks
-	for sname in ["input", "compute", "output", "detect"]:
-		var r: Rect2 = _slot_rects.get(sname, Rect2())
-		if r.has_point(pos):
-			selected_slot = sname
-			selected_port = ""
-			_rebuild_palette()
-			_canvas.queue_redraw()
-			return
+	if event is InputEventMouseMotion and not dragging_port.is_empty():
+		drag_mouse_pos = event.position
+		_canvas.queue_redraw()
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		var pos: Vector2 = event.position
+		if event.pressed:
+			# 1. Check port press -> start drag-wire OR click-connect
+			for pname in ["temp_out", "detect_right", "detect_left", "input_fb"]:
+				var pt: Vector2 = _port_points.get(pname, Vector2(-999, -999))
+				if pos.distance_to(pt) <= 34.0:
+					dragging_port = str(pname)
+					drag_mouse_pos = pos
+					_canvas.queue_redraw()
+					return
+			# 2. Check slot box click
+			for sname in ["input", "compute", "output", "detect"]:
+				var r: Rect2 = _slot_rects.get(sname, Rect2())
+				if r.has_point(pos):
+					selected_slot = str(sname)
+					selected_port = ""
+					dragging_port = ""
+					_rebuild_palette()
+					_canvas.queue_redraw()
+					return
+		else:
+			if not dragging_port.is_empty():
+				var start_port := dragging_port
+				dragging_port = ""
+				var drop_port := ""
+				for pname in ["temp_out", "detect_right", "detect_left", "input_fb"]:
+					var pt: Vector2 = _port_points.get(pname, Vector2(-999, -999))
+					if pos.distance_to(pt) <= 42.0:
+						drop_port = str(pname)
+						break
+				if not drop_port.is_empty() and drop_port != start_port:
+					selected_port = start_port
+					_handle_port_click(drop_port)
+				else:
+					# Fallback to click-to-click mode when released on the same port
+					_handle_port_click(start_port)
+				_canvas.queue_redraw()
+				return
 
 
 func _handle_port_click(pname: String) -> void:
@@ -581,10 +647,20 @@ func _draw_diagram() -> void:
 	# Interactive ports
 	for pname in ["temp_out", "detect_right", "detect_left", "input_fb"]:
 		var pt: Vector2 = _port_points[pname]
-		var active: bool = selected_port == str(pname)
+		var active: bool = (selected_port == str(pname) or dragging_port == str(pname))
 		var col: Color = GOLD if active else WIRE_MAIN
-		_canvas.draw_circle(pt, 10.0 if active else 7.5, col)
+		_canvas.draw_circle(pt, 10.5 if active else 8.0, col)
 		_canvas.draw_circle(pt, 4.0, Color.WHITE)
+
+	# Live elastic drag-wire following mouse cursor
+	if not dragging_port.is_empty() and _port_points.has(dragging_port):
+		var start_pt: Vector2 = _port_points[dragging_port]
+		_draw_arrow(start_pt, drag_mouse_pos, GOLD, 3.2)
+
+	# Live temperature pill next to 食物温度 during simulation
+	if (sim_running or sim_progress > 0.0) and _font != null:
+		var t_col := WIRE_WARN if sim_error else WIRE_FB
+		_canvas.draw_string(_font, Vector2(p_temp.x - 24, mid_y - 12), "%d℃" % roundi(live_temp), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, t_col)
 
 	# Live glowing signal pulse during simulation
 	if sim_running or sim_progress > 0.0:

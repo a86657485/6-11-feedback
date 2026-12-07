@@ -20,6 +20,7 @@ var _pour_phase := 0.0
 var _pour_from := 24.0
 var _pour_target := 24
 var _pour_tween: Tween
+var _holding_pour: bool = false
 var _bench_style := StyleBoxFlat.new()
 
 
@@ -49,6 +50,28 @@ func pour_to(level: int) -> bool:
 	_pour_tween.tween_method(_animate_pour, 0.0, 1.0, 0.94)
 	_pour_tween.finished.connect(_finish_pour)
 	return true
+
+
+func set_holding_pour(active: bool) -> void:
+	if _holding_pour == active:
+		return
+	_holding_pour = active
+	if active:
+		_pour_phase = 0.48
+	else:
+		_pour_phase = 0.0
+		pour_finished.emit(roundi(_level))
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if not _holding_pour:
+		return
+	var next_lvl := minf(98.0, _level + delta * 28.0)
+	_pour_phase = 0.45 + sin(Time.get_ticks_msec() * 0.015) * 0.05
+	_update_level(next_lvl)
+	if next_lvl >= 98.0:
+		set_holding_pour(false)
 
 
 func _animate_pour(progress: float) -> void:
