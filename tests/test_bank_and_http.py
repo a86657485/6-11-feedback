@@ -271,6 +271,52 @@ class HttpTests(unittest.TestCase):
             self.assertEqual(resp.status, 200)
             self.assertEqual(resp.headers.get("Content-Type"), "image/webp")
 
+    def test_intro_route_media_and_win7_guards(self):
+        import urllib.error
+        import urllib.request
+
+        class NoRedirect(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                return None
+
+        opener = urllib.request.build_opener(NoRedirect)
+        try:
+            opener.open(self._url("/intro"), timeout=5)
+            self.fail("expected 302 redirect from /intro")
+        except urllib.error.HTTPError as err:
+            self.assertEqual(err.code, 302)
+            self.assertEqual(err.headers.get("Location"), "/intro/")
+
+        with urllib.request.urlopen(self._url("/intro/"), timeout=5) as resp:
+            self.assertEqual(resp.status, 200)
+            html = resp.read().decode("utf-8")
+            self.assertIn("通过反馈知效果", html)
+            self.assertNotIn("autoplay", html.lower())
+            self.assertNotIn("showModal", html)
+            self.assertNotIn("inset:", html)
+            self.assertNotIn("/teacher", html)
+            for tag in ("G1", "G2", "G3", "K1", "K2", "D1", "D2"):
+                self.assertNotIn(tag, html)
+
+        req_vid = urllib.request.Request(
+            self._url("/intro/assets/intro_alarm_mom.mp4"),
+            headers={"Range": "bytes=0-1023"},
+        )
+        with urllib.request.urlopen(req_vid, timeout=5) as resp:
+            self.assertEqual(resp.status, 206)
+            self.assertEqual(resp.headers.get("Content-Type"), "video/mp4")
+            self.assertEqual(len(resp.read()), 1024)
+
+        with urllib.request.urlopen(self._url("/intro/assets/bg_campus.jpg"), timeout=5) as resp:
+            self.assertEqual(resp.status, 200)
+            self.assertEqual(resp.headers.get("Content-Type"), "image/jpeg")
+
+        root = Path(__file__).resolve().parents[1]
+        self.assertEqual(
+            (root / "intro" / "intro.html").read_bytes(),
+            (root / "intro" / "导入.html").read_bytes(),
+        )
+
     def test_exam_close_and_reopen_unlocks_verified_students(self):
         _, login = self._req("POST", "/api/login", {"classId": "602", "guest": True, "displayName": "闭考测试"})
         token = login["token"]

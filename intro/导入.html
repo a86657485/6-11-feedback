@@ -1,0 +1,1636 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>通过反馈知效果 · 课堂激趣导入</title>
+<style>
+  :root {
+    --bg-deep: #102422;
+    --bg-panel: rgba(255, 249, 236, 0.96);
+    --bg-soft: #f5ebd4;
+    --ink: #19312e;
+    --ink-muted: #516863;
+    --teal: #1d6e5e;
+    --teal-deep: #134d42;
+    --gold: #f5a623;
+    --gold-light: #ffe399;
+    --warn: #cf4a36;
+    --line: #d9cca9;
+    --shadow: 0 16px 40px rgba(8, 20, 18, 0.45);
+    --font-ui: "PingFang SC", "Microsoft YaHei", "SimHei", "Noto Sans SC", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-deep);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 全屏氛围背景（Win7 兼容：使用四边定位） */
+  .backdrop {
+    position: fixed;
+    top: 0; right: 0; bottom: 0; left: 0;
+    z-index: 0;
+    background: url("./assets/bg_campus.jpg") center center / cover no-repeat;
+    transform: scale(1.03);
+  }
+  .backdrop-scrim {
+    position: fixed;
+    top: 0; right: 0; bottom: 0; left: 0;
+    z-index: 1;
+    background:
+      radial-gradient(ellipse 85% 58% at 50% 10%, rgba(245, 166, 35, 0.20), transparent 64%),
+      linear-gradient(180deg, rgba(16, 36, 34, 0.72) 0%, rgba(16, 36, 34, 0.86) 100%);
+  }
+
+  /* 顶栏 */
+  .shell {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 24px 16px;
+  }
+
+  .topbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 18px;
+    border-radius: 14px;
+    background: rgba(18, 44, 41, 0.90);
+    border: 1px solid rgba(255, 227, 153, 0.32);
+    color: #fff8e7;
+    margin-bottom: 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+  .brand-pill {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--gold);
+    color: #23180c;
+    font-size: 13px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .progress-dots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+  .pdot {
+    border: 1px solid rgba(255, 227, 153, 0.45);
+    background: rgba(255, 255, 255, 0.10);
+    color: #fff6dc;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.18s, transform 0.15s;
+  }
+  .pdot:hover { background: rgba(255, 227, 153, 0.24); }
+  .pdot.active {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: #24170a;
+    transform: scale(1.04);
+  }
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* 按钮体系 */
+  button {
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .btn {
+    border: 1px solid var(--line);
+    background: #fffaf0;
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 8px 16px;
+    font-size: 15px;
+    font-weight: 700;
+    transition: transform 0.14s, background 0.14s, box-shadow 0.14s;
+  }
+  .btn:hover:not(:disabled) {
+    background: #fce8bc;
+    border-color: #c29140;
+    transform: translateY(-1px);
+  }
+  .btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+  .btn-ghost {
+    border: 1px solid rgba(255, 227, 153, 0.45);
+    background: rgba(255, 255, 255, 0.10);
+    color: #fff8e7;
+    padding: 6px 13px;
+    font-size: 13px;
+    border-radius: 9px;
+    white-space: nowrap;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: rgba(255, 227, 153, 0.22);
+    border-color: var(--gold);
+    color: #fff;
+  }
+  .btn-primary {
+    border: 2px solid var(--gold);
+    background: linear-gradient(180deg, #ffb938 0%, #e89212 100%);
+    color: #261708;
+    border-radius: 12px;
+    padding: 11px 24px;
+    font-size: 18px;
+    font-weight: 800;
+    box-shadow: 0 6px 20px rgba(245, 166, 35, 0.36);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #ffc754 0%, #f09e1f 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(245, 166, 35, 0.48);
+  }
+  .btn-teal {
+    border: 2px solid #28947e;
+    background: linear-gradient(180deg, #258773 0%, #196253 100%);
+    color: #fffdf5;
+    border-radius: 12px;
+    padding: 11px 22px;
+    font-size: 17px;
+    font-weight: 800;
+  }
+  .btn-teal:hover:not(:disabled) {
+    background: linear-gradient(180deg, #2ca089 0%, #1f7564 100%);
+    transform: translateY(-1px);
+  }
+  .pulse-focus {
+    animation: pulseGlow 1.7s ease-in-out infinite;
+  }
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(245, 166, 35, 0.55), 0 6px 18px rgba(245, 166, 35, 0.35); }
+    50% { box-shadow: 0 0 0 10px rgba(245, 166, 35, 0.0), 0 8px 24px rgba(245, 166, 35, 0.50); }
+  }
+
+  /* 主舞台容器 */
+  .stage {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+  }
+
+  .slide {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    display: none;
+    flex-direction: column;
+    background: var(--bg-panel);
+    border: 2px solid rgba(245, 166, 35, 0.55);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+    padding: 18px 24px 16px;
+    overflow: hidden;
+  }
+  .slide.active {
+    display: flex;
+    animation: slideFade 0.28s ease-out;
+  }
+  @keyframes slideFade {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .slide-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 12px;
+  }
+  .slide-kicker {
+    display: inline-block;
+    padding: 3px 11px;
+    border-radius: 999px;
+    background: #dff3eb;
+    color: var(--teal-deep);
+    font-size: 13px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+  .big-question {
+    margin: 0;
+    font-size: 27px;
+    line-height: 1.25;
+    color: var(--ink);
+    font-weight: 900;
+  }
+  .hook-em {
+    color: #c2571a;
+  }
+  .slide-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 18px;
+  }
+  .slide-foot {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #e6dac0;
+  }
+  .foot-tip {
+    font-size: 15px;
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+
+  /* 屏 1：剧场双栏 */
+  .theater-col {
+    flex: 1.65;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: #172726;
+    border-radius: 16px;
+    border: 3px solid #c79a4b;
+    padding: 10px;
+    color: #fff9ea;
+  }
+  .video-box {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #0b1414;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .video-box video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    background: #0b1414;
+  }
+  .play-cover {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: rgba(12, 26, 25, 0.42);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .play-cover:hover { background: rgba(12, 26, 25, 0.26); }
+  .play-cover.hidden { display: none; }
+  .play-circle {
+    width: 74px;
+    height: 74px;
+    border-radius: 50%;
+    background: rgba(245, 166, 35, 0.95);
+    color: #241608;
+    font-size: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-left: 5px;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+  }
+  .play-hint {
+    background: rgba(16, 36, 34, 0.88);
+    color: #ffe8a3;
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .subtitle-bar {
+    flex: none;
+    margin-top: 8px;
+    padding: 7px 12px;
+    border-radius: 9px;
+    background: rgba(255, 248, 232, 0.11);
+    color: #ffe6a0;
+    font-size: 16px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .vid-controls {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .vid-prog {
+    flex: 1;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .vid-prog-fill {
+    width: 0%;
+    height: 100%;
+    background: var(--gold);
+    transition: width 0.1s linear;
+  }
+  .vid-time {
+    font-size: 12px;
+    color: #cde0db;
+    min-width: 72px;
+    text-align: right;
+  }
+
+  .clues-col {
+    flex: 1;
+    min-width: 260px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .clue-header {
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #173632;
+    color: #fff8e7;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .clue-header strong { color: var(--gold-light); }
+  .clue-card {
+    flex: 1;
+    padding: 12px 14px;
+    border-radius: 13px;
+    background: var(--bg-soft);
+    border: 2px solid #dfd2b2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .clue-card:hover { border-color: var(--gold); }
+  .clue-card.lit {
+    background: #e5f5ee;
+    border-color: var(--teal);
+    box-shadow: 0 4px 14px rgba(29, 110, 94, 0.14);
+  }
+  .clue-tag {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--teal);
+    margin-bottom: 4px;
+  }
+  .clue-title {
+    margin: 0 0 4px;
+    font-size: 17px;
+    color: var(--ink);
+  }
+  .clue-desc {
+    margin: 0;
+    font-size: 14px;
+    color: var(--ink-muted);
+    line-height: 1.4;
+  }
+
+  /* 屏 2：全班 10 秒蒙眼挑战 */
+  .game-grid {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 18px;
+    align-items: stretch;
+  }
+  .stopwatch-stage {
+    flex: 1.35;
+    border-radius: 18px;
+    background: linear-gradient(155deg, #153330 0%, #0f2221 100%);
+    border: 3px solid var(--gold);
+    padding: 20px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    color: #fff8e7;
+  }
+  .mode-tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .mode-pill {
+    padding: 7px 16px;
+    border-radius: 999px;
+    border: 2px solid rgba(255, 227, 153, 0.4);
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffecc0;
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .mode-pill.active {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: #241608;
+  }
+  .clock-face {
+    width: 100%;
+    max-width: 460px;
+    padding: 20px 18px;
+    border-radius: 18px;
+    background: rgba(0, 0, 0, 0.38);
+    border: 2px solid rgba(255, 227, 153, 0.35);
+    text-align: center;
+    position: relative;
+  }
+  .clock-digits {
+    font-size: 74px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #ffd166;
+    line-height: 1.08;
+    font-variant-numeric: tabular-nums;
+  }
+  .clock-digits.covered {
+    color: #ff9f68;
+  }
+  .clock-digits.bulls {
+    color: #5ef2be;
+  }
+  .clock-sub {
+    margin-top: 8px;
+    font-size: 16px;
+    color: #d6ebe5;
+    font-weight: 700;
+  }
+  .clock-actions {
+    margin-top: 18px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .btn-stop-big {
+    min-width: 220px;
+    padding: 13px 28px;
+    font-size: 20px;
+  }
+  .compare-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .round-box {
+    flex: 1;
+    border-radius: 14px;
+    background: var(--bg-soft);
+    border: 2px solid #dfd2b2;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .round-box.done-warn {
+    background: #fff0eb;
+    border-color: #e07662;
+  }
+  .round-box.done-ok {
+    background: #e4f6ee;
+    border-color: var(--teal);
+  }
+  .round-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--ink);
+    margin-bottom: 6px;
+  }
+  .round-val {
+    font-size: 32px;
+    font-weight: 900;
+    color: var(--teal-deep);
+  }
+  .round-box.done-warn .round-val { color: var(--warn); }
+  .round-note {
+    margin-top: 4px;
+    font-size: 14px;
+    color: var(--ink-muted);
+    line-height: 1.4;
+  }
+  .shake {
+    animation: shakeBox 0.36s ease-in-out;
+  }
+  @keyframes shakeBox {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-10px); }
+    40% { transform: translateX(10px); }
+    60% { transform: translateX(-6px); }
+    80% { transform: translateX(6px); }
+  }
+  #confettiCanvas {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  /* 屏 3：校园三连翻车 + 直觉猜想 */
+  .s3-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .mini-reel {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: #173431;
+    color: #fff8e7;
+    border: 2px solid #c79a4b;
+  }
+  .mini-reel-text {
+    flex: 1;
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  .mini-reel-text strong { color: var(--gold-light); }
+  .guess-grid {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 14px;
+  }
+  .guess-card {
+    flex: 1;
+    min-width: 0;
+    border-radius: 15px;
+    background: #fffdf8;
+    border: 2px solid #d7c9a6;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+    cursor: pointer;
+    transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s;
+  }
+  .guess-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--teal);
+    box-shadow: 0 8px 20px rgba(25, 49, 46, 0.14);
+  }
+  .guess-card.picked {
+    border: 3px solid var(--teal);
+    background: #e8f7f0;
+    box-shadow: 0 8px 22px rgba(29, 110, 94, 0.22);
+  }
+  .guess-img {
+    flex: 1;
+    min-height: 0;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #eae0ca;
+  }
+  .guess-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .guess-badge {
+    display: inline-block;
+    align-self: flex-start;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--bg-soft);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .guess-card.picked .guess-badge {
+    background: var(--teal);
+    color: #fff;
+  }
+  .guess-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--ink);
+    line-height: 1.35;
+  }
+
+  /* 屏 4：本课去哪玩（三张大海报卡） */
+  .preview-grid {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 16px;
+  }
+  .station-poster {
+    flex: 1;
+    min-width: 0;
+    border-radius: 16px;
+    background: #fffdf8;
+    border: 2px solid #d7c9a6;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 8px 22px rgba(16, 36, 34, 0.12);
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .station-poster:hover {
+    transform: translateY(-4px);
+    border-color: var(--gold);
+  }
+  .poster-art {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .poster-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .poster-num {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(16, 36, 34, 0.88);
+    color: var(--gold-light);
+    font-size: 13px;
+    font-weight: 800;
+    border: 1px solid rgba(255, 227, 153, 0.45);
+  }
+  .poster-body {
+    flex: none;
+    padding: 14px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .poster-body h2 {
+    margin: 0;
+    font-size: 20px;
+    color: var(--teal-deep);
+  }
+  .poster-body p {
+    margin: 0;
+    font-size: 15px;
+    color: var(--ink-muted);
+    line-height: 1.48;
+  }
+
+  /* 屏 5：课题揭晓舞台 */
+  .reveal-stage {
+    flex: 1;
+    min-height: 0;
+    border-radius: 18px;
+    background:
+      radial-gradient(circle at 50% 34%, rgba(245, 166, 35, 0.24), transparent 58%),
+      linear-gradient(160deg, #143330 0%, #0d2120 100%);
+    border: 3px solid var(--gold);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 26px 32px;
+    color: #fff8e7;
+    gap: 14px;
+  }
+  .reveal-kicker {
+    padding: 5px 16px;
+    border-radius: 999px;
+    background: rgba(245, 166, 35, 0.18);
+    border: 1px solid var(--gold);
+    color: var(--gold-light);
+    font-size: 15px;
+    font-weight: 800;
+  }
+  .reveal-title {
+    margin: 0;
+    font-size: 56px;
+    font-weight: 900;
+    letter-spacing: 3px;
+    color: #ffde7a;
+    text-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  }
+  .reveal-q {
+    margin: 0;
+    max-width: 840px;
+    font-size: 21px;
+    line-height: 1.5;
+    color: #e8f5f0;
+    font-weight: 700;
+  }
+  .reveal-guess-echo {
+    padding: 8px 18px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 227, 153, 0.35);
+    color: #ffe8ad;
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .reveal-actions {
+    margin-top: 8px;
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* 通用模态弹窗（纯 div，Win7 Chrome 100% 兼容，首帧起 [×] 与 Esc 立即可关） */
+  .modal-mask {
+    position: fixed;
+    top: 0; right: 0; bottom: 0; left: 0;
+    z-index: 999;
+    background: rgba(8, 20, 19, 0.78);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-mask.open { display: flex; }
+  .modal-card {
+    width: 100%;
+    max-width: 860px;
+    background: #142827;
+    border: 2px solid var(--gold);
+    border-radius: 18px;
+    padding: 16px 20px 18px;
+    color: #fff8e7;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .modal-head h2 {
+    margin: 0;
+    font-size: 20px;
+    color: var(--gold-light);
+  }
+  .modal-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .modal-video-wrap {
+    width: 100%;
+    max-height: 440px;
+    background: #081010;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .modal-video-wrap video {
+    width: 100%;
+    max-height: 440px;
+    display: block;
+    background: #081010;
+  }
+
+  /* 1024x768 机房老屏紧凑适配 */
+  @media (max-width: 1140px), (max-height: 700px) {
+    .shell { padding: 10px 14px 12px; }
+    .topbar { padding: 6px 10px; gap: 6px; margin-bottom: 8px; }
+    .brand { font-size: 14px; gap: 6px; }
+    .brand-pill { font-size: 11.5px; padding: 2px 8px; }
+    .brand-sub { display: none; }
+    .progress-dots { gap: 4px; }
+    .pdot { padding: 4px 8px; font-size: 12px; }
+    .top-actions { gap: 5px; }
+    .top-actions .btn-ghost { padding: 4px 9px; font-size: 12px; }
+    .slide { padding: 12px 16px 12px; }
+    .big-question { font-size: 22px; }
+    .clock-digits { font-size: 58px; }
+    .reveal-title { font-size: 44px; }
+    .reveal-q { font-size: 18px; }
+    .poster-body h2 { font-size: 18px; }
+    .poster-body p { font-size: 13.5px; }
+    .guess-title { font-size: 15px; }
+  }
+</style>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+  <div class="backdrop-scrim" aria-hidden="true"></div>
+
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-pill">六年级 · 过程与控制</span>
+        <span>校园反馈改造师<span class="brand-sub"> · 情景导入</span></span>
+      </div>
+      <nav class="progress-dots" aria-label="导入进度">
+        <button type="button" class="pdot active" data-go="0">1. 清晨剧场</button>
+        <button type="button" class="pdot" data-go="1">2. 10秒挑战</button>
+        <button type="button" class="pdot" data-go="2">3. 校园求助</button>
+        <button type="button" class="pdot" data-go="3">4. 本课去哪玩</button>
+        <button type="button" class="pdot" data-go="4">5. 揭晓出发</button>
+      </nav>
+      <div class="top-actions">
+        <button type="button" class="btn-ghost" id="btnTopReplay">剧情回放</button>
+        <button type="button" class="btn-ghost" id="btnTopEnter">直达课堂 →</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <!-- 第 1 屏：清晨翻车剧场 -->
+      <section class="slide active" data-slide="0" aria-label="第1屏 清晨剧场">
+        <div class="slide-head">
+          <div>
+            <span class="slide-kicker">第 1 幕 · 清晨大反差</span>
+            <h1 class="big-question">闹钟拼命响，小智照睡不误——<span class="hook-em">妈妈凭什么一招叫醒他？</span></h1>
+          </div>
+        </div>
+        <div class="slide-body">
+          <div class="theater-col">
+            <div class="video-box">
+              <video id="vidIntro1" preload="metadata" poster="./assets/scene_alarm.jpg" playsinline>
+                <source src="./assets/intro_alarm_mom.mp4" type="video/mp4">
+              </video>
+              <div class="play-cover" id="coverIntro1" role="button" tabindex="0" aria-label="点击播放闹钟与妈妈对比短片">
+                <div class="play-circle">▶</div>
+                <div class="play-hint">点击播放短片（默认不自动播 · 随时可暂停）</div>
+              </div>
+            </div>
+            <div class="subtitle-bar" id="subIntro1">点击画面播放：看看闹钟和妈妈叫起床有什么不一样？</div>
+            <div class="vid-controls">
+              <button type="button" class="btn-ghost" id="btnPlay1">▶ 播放</button>
+              <button type="button" class="btn-ghost" id="btnReplay1">重播</button>
+              <button type="button" class="btn-ghost" id="btnMute1">🔊 有声</button>
+              <div class="vid-prog" id="progBox1" title="点击跳转进度"><div class="vid-prog-fill" id="progFill1"></div></div>
+              <span class="vid-time" id="time1">00:00 / 00:08</span>
+            </div>
+          </div>
+
+          <div class="clues-col">
+            <div class="clue-header">
+              <strong>现场观察线索</strong>：点击下方卡片，一步步对比闹钟与妈妈的做法！
+            </div>
+            <div class="clue-card" data-clue="0">
+              <div class="clue-tag">线索 1 · 闹钟的做法</div>
+              <h2 class="clue-title">到点就响，响完不管</h2>
+              <p class="clue-desc">闹钟只管按时间叮铃铃，根本看不见小智还蒙着被子呼呼大睡。</p>
+            </div>
+            <div class="clue-card" data-clue="1">
+              <div class="clue-tag">线索 2 · 妈妈先“看”</div>
+              <h2 class="clue-title">观察小智有没有醒</h2>
+              <p class="clue-desc">妈妈走进房间第一件事不是乱喊，而是看小智的真实反应。</p>
+            </div>
+            <div class="clue-card" data-clue="2">
+              <div class="clue-tag">线索 3 · 立刻变招</div>
+              <h2 class="clue-title">没醒？换轻拍叫起！</h2>
+              <p class="clue-desc">发现光喊不管用，妈妈马上调整做法，直到小智坐起来！</p>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <span class="foot-tip">小提示：按键盘方向键 ← / → 也可随时翻页</span>
+          <button type="button" class="btn-primary pulse-focus" data-next="1">玩个 10 秒游戏，亲自体验差距 →</button>
+        </div>
+      </section>
+
+      <!-- 第 2 屏：全班 10 秒破冰游戏（蒙眼 3.0 秒精准叫停） -->
+      <section class="slide" data-slide="1" aria-label="第2屏 全班10秒挑战">
+        <div class="slide-head">
+          <div>
+            <span class="slide-kicker">第 2 幕 · 全班 10 秒破冰挑战</span>
+            <h1 class="big-question">看不见数字，你能<span class="hook-em">蒙眼精准停在 3.0 秒</span>吗？</h1>
+          </div>
+          <button type="button" class="btn" id="btnResetTimer">⌫ 重置再玩</button>
+        </div>
+        <div class="slide-body">
+          <div class="game-grid">
+            <div class="stopwatch-stage" id="stopwatchStage">
+              <canvas id="confettiCanvas"></canvas>
+              <div class="mode-tabs">
+                <button type="button" class="mode-pill active" id="pillBlind">① 蒙眼模式（0.7秒后遮住）</button>
+                <button type="button" class="mode-pill" id="pillOpen">② 透明模式（全程看得见）</button>
+              </div>
+              <div class="clock-face" id="clockFace">
+                <div class="clock-digits" id="clockDigits">0.0 s</div>
+                <div class="clock-sub" id="clockSub">目标：刚好停在 3.0 秒！（也可按空格键抢停）</div>
+              </div>
+              <div class="clock-actions">
+                <button type="button" class="btn-primary btn-stop-big pulse-focus" id="btnTimerMain">① 开始蒙眼计时</button>
+              </div>
+            </div>
+
+            <div class="compare-panel">
+              <div class="round-box" id="boxBlind">
+                <div class="round-title">第 1 轮 · 蒙眼盲停（看不见结果）</div>
+                <div class="round-val" id="valBlind">等你挑战</div>
+                <div class="round-note" id="noteBlind">0.7 秒后数字会被盖住，只能心里默数靠感觉按停！</div>
+              </div>
+              <div class="round-box" id="boxOpen">
+                <div class="round-title">第 2 轮 · 看着数字停（随时看到结果）</div>
+                <div class="round-val" id="valOpen">还没开始</div>
+                <div class="round-note" id="noteOpen">眼睛盯着跳动的数字，快到 3.0 秒时立刻松手按停！</div>
+              </div>
+              <div class="clue-header" id="timerTakeaway">
+                <strong>想一想：</strong>为什么蒙眼常常差一大截，看着数字就能一秒停准？
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <button type="button" class="btn" data-prev="0">← 返回清晨剧场</button>
+          <span class="foot-tip">小提示：全班可以一起倒数喊“停”，或派同学上台按空格键 PK！</span>
+          <button type="button" class="btn-primary" id="btnGoS3" data-next="2">校园里也连连翻车！快去看 →</button>
+        </div>
+      </section>
+
+      <!-- 第 3 屏：校园三大翻车求助 + 直觉竞猜 -->
+      <section class="slide" data-slide="2" aria-label="第3屏 校园翻车求助">
+        <div class="slide-head">
+          <div>
+            <span class="slide-kicker">第 3 幕 · 校园紧急求助</span>
+            <h1 class="big-question">牛奶溢桌、队服带泥、饭盒冰凉——<span class="hook-em">机器到底缺了什么？</span></h1>
+          </div>
+        </div>
+        <div class="slide-body">
+          <div class="s3-wrap">
+            <div class="mini-reel">
+              <div class="mini-reel-text">
+                <strong>校园求助短片（8秒）：</strong>陈老师倒奶满桌、小安的队服洗完还带泥点、午饭热完一摸居然还是凉的！
+              </div>
+              <button type="button" class="btn-primary" style="padding:8px 18px;font-size:15px;" id="btnPlayCampusModal">▶ 看校园三翻车短片</button>
+            </div>
+            <div class="guess-grid" id="guessGrid">
+              <!-- JS 随机打乱渲染三张直觉猜想卡，未选前零高亮暗示 -->
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <button type="button" class="btn" data-prev="1">← 回 10 秒挑战</button>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <button type="button" class="btn" id="btnUndoGuess" disabled>⌫ 撤回重选</button>
+            <span class="foot-tip" id="guessTip">先凭直觉点选一张卡片，不判对错不扣分！</span>
+          </div>
+          <button type="button" class="btn-primary" id="btnAfterGuess" data-next="3" disabled>带着猜想去破案 →</button>
+        </div>
+      </section>
+
+      <!-- 第 4 屏：本课去哪玩（三站海报预告） -->
+      <section class="slide" data-slide="3" aria-label="第4屏 本课去哪玩">
+        <div class="slide-head">
+          <div>
+            <span class="slide-kicker">第 4 幕 · 本课去哪玩</span>
+            <h1 class="big-question">变身改造师！今天我们要勇闯这 <span class="hook-em">3 处校园现场</span></h1>
+          </div>
+        </div>
+        <div class="slide-body">
+          <div class="preview-grid">
+            <article class="station-poster">
+              <div class="poster-art">
+                <img src="./assets/preview_s1.jpg" alt="直饮台盲倒大挑战">
+                <span class="poster-num">第 1 站 · 直饮台</span>
+              </div>
+              <div class="poster-body">
+                <h2>盲倒大挑战</h2>
+                <p>先盖住杯子盲倒牛奶，再看着刻度精准停在 60 格，找出生活中藏着的“看结果”秘密！</p>
+              </div>
+            </article>
+            <article class="station-poster">
+              <div class="poster-art">
+                <img src="./assets/preview_s2.jpg" alt="值日室家电改装间">
+                <span class="poster-num">第 2 站 · 值日室</span>
+              </div>
+              <div class="poster-body">
+                <h2>家电改装间</h2>
+                <p>查清洗衣机和微波炉到底靠谁看效果，亲手给机器装上“眼睛”，让它自己知道好不好！</p>
+              </div>
+            </article>
+            <article class="station-poster">
+              <div class="poster-art">
+                <img src="./assets/preview_s3.jpg" alt="热餐台闭环画图工坊">
+                <span class="poster-num">第 3 站 · 热餐台</span>
+              </div>
+              <div class="poster-body">
+                <h2>闭环画图工坊</h2>
+                <p>动手拖拽连线画出聪明微波炉的工作过程图，设定目标温度，亲自试跑凉饭和热饭！</p>
+              </div>
+            </article>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <button type="button" class="btn" data-prev="2">← 回看我的猜想</button>
+          <span class="foot-tip">闯过三站还能挑战《纸船抢灯》五关急流大师赛！</span>
+          <button type="button" class="btn-primary pulse-focus" data-next="4">揭晓今日课题 →</button>
+        </div>
+      </section>
+
+      <!-- 第 5 屏：课题揭晓 & 入场 -->
+      <section class="slide" data-slide="4" aria-label="第5屏 课题揭晓">
+        <div class="slide-body">
+          <div class="reveal-stage">
+            <span class="reveal-kicker">六年级信息科技 · 第 11 课</span>
+            <h1 class="reveal-title">通过反馈知效果</h1>
+            <p class="reveal-q">如果机器也能像人一样“看效果、传信息、会调整”，它的工作过程会变成什么样？</p>
+            <div class="reveal-guess-echo" id="revealEcho">带着好奇出发：一起去直饮台、值日室和热餐台亲自验证吧！</div>
+            <div class="reveal-actions">
+              <button type="button" class="btn-teal" id="btnRevealReplay">🎬 剧情回放</button>
+              <button type="button" class="btn-primary pulse-focus" id="btnEnterClassroom">🚀 进入校园改造现场 →</button>
+            </div>
+          </div>
+        </div>
+        <div class="slide-foot">
+          <button type="button" class="btn" data-prev="3">← 返回三站预告</button>
+          <span class="foot-tip">点右侧金色按钮进入主课堂，或随时点「剧情回放」重温动画</span>
+          <button type="button" class="btn" data-go-first="0">回到第 1 幕</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 剧情回放 / 校园短片弹窗（首帧起 [×] 与 Esc 立即可关，绝不自动播） -->
+  <div class="modal-mask" id="videoModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="modalTitle">课堂短片点播（可随时暂停或关闭）</h2>
+        <button type="button" class="btn" id="btnCloseModal" style="padding:6px 14px;">× 关闭</button>
+      </div>
+      <div class="modal-tabs" id="modalTabs">
+        <button type="button" class="btn-ghost" id="tabAlarm">短片 1：闹钟 vs 妈妈叫醒</button>
+        <button type="button" class="btn-ghost" id="tabCampus">短片 2：校园三大翻车</button>
+      </div>
+      <div class="modal-video-wrap">
+        <video id="modalVideo" controls playsinline preload="metadata" poster="./assets/scene_lunch.jpg">
+          <source src="./assets/intro_campus_oops.mp4" type="video/mp4">
+        </video>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
+  var dots = Array.prototype.slice.call(document.querySelectorAll(".pdot"));
+  var current = 0;
+
+  /* 读取 ?next= 目标入口（支持从 /intro 直跳主课堂 /） */
+  function getNextUrl() {
+    var m = /[?&]next=([^&]+)/.exec(window.location.search || "");
+    if (m && m[1]) {
+      try { return decodeURIComponent(m[1]); } catch (e) {}
+    }
+    if (window.location.protocol === "file:") {
+      return "../godot/export/web/index.html";
+    }
+    return "/";
+  }
+
+  /* 轻音效合成器（Win7 Chrome 安全降级） */
+  var audioCtx = null;
+  function playTone(freqs, stepSec, type) {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended" && audioCtx.resume) audioCtx.resume();
+      var base = audioCtx.currentTime;
+      for (var i = 0; i < freqs.length; i++) {
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = type || "sine";
+        osc.frequency.value = freqs[i];
+        var t0 = base + i * stepSec;
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.09, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + stepSec + 0.14);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + stepSec + 0.16);
+      }
+    } catch (e) {}
+  }
+
+  /* 切屏 */
+  var vid1 = document.getElementById("vidIntro1");
+  function showSlide(idx) {
+    if (idx < 0) idx = 0;
+    if (idx >= slides.length) idx = slides.length - 1;
+    if (current === 0 && idx !== 0 && vid1 && !vid1.paused) {
+      vid1.pause();
+      syncVid1UI();
+    }
+    if (current === 1 && idx !== 1 && timerRunning) {
+      stopStopwatch(true);
+    }
+    current = idx;
+    for (var i = 0; i < slides.length; i++) {
+      slides[i].classList.toggle("active", i === idx);
+    }
+    for (var j = 0; j < dots.length; j++) {
+      dots[j].classList.toggle("active", j === idx);
+    }
+  }
+
+  /* 导航按钮绑定 */
+  for (var d = 0; d < dots.length; d++) {
+    dots[d].addEventListener("click", function () {
+      showSlide(parseInt(this.getAttribute("data-go"), 10) || 0);
+    });
+  }
+  var navBtns = document.querySelectorAll("[data-next],[data-prev],[data-go-first]");
+  for (var n = 0; n < navBtns.length; n++) {
+    navBtns[n].addEventListener("click", function () {
+      var target = this.getAttribute("data-next") || this.getAttribute("data-prev") || this.getAttribute("data-go-first");
+      showSlide(parseInt(target, 10) || 0);
+    });
+  }
+
+  /* ========== 第 1 屏：剧场播放器（默认不自动播） ========== */
+  var cover1 = document.getElementById("coverIntro1");
+  var btnPlay1 = document.getElementById("btnPlay1");
+  var btnReplay1 = document.getElementById("btnReplay1");
+  var btnMute1 = document.getElementById("btnMute1");
+  var progBox1 = document.getElementById("progBox1");
+  var progFill1 = document.getElementById("progFill1");
+  var time1 = document.getElementById("time1");
+  var sub1 = document.getElementById("subIntro1");
+  var clueCards = Array.prototype.slice.call(document.querySelectorAll(".clue-card"));
+
+  function fmtTime(sec) {
+    var s = Math.max(0, Math.floor(sec || 0));
+    var mm = Math.floor(s / 60);
+    var ss = s % 60;
+    return (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss;
+  }
+
+  function syncVid1UI() {
+    var paused = vid1.paused;
+    btnPlay1.textContent = paused ? "▶ 播放" : "⏸ 暂停";
+    if (!paused) {
+      cover1.classList.add("hidden");
+    }
+    btnMute1.textContent = vid1.muted ? "🔇 静音" : "🔊 有声";
+  }
+
+  function toggleVid1() {
+    if (vid1.paused) {
+      var p = vid1.play();
+      if (p && p.catch) p.catch(function () {});
+    } else {
+      vid1.pause();
+    }
+    syncVid1UI();
+  }
+
+  cover1.addEventListener("click", toggleVid1);
+  btnPlay1.addEventListener("click", toggleVid1);
+  btnReplay1.addEventListener("click", function () {
+    vid1.currentTime = 0;
+    var p = vid1.play();
+    if (p && p.catch) p.catch(function () {});
+    syncVid1UI();
+  });
+  btnMute1.addEventListener("click", function () {
+    vid1.muted = !vid1.muted;
+    syncVid1UI();
+  });
+  progBox1.addEventListener("click", function (ev) {
+    var rect = progBox1.getBoundingClientRect();
+    var ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+    if (vid1.duration) vid1.currentTime = ratio * vid1.duration;
+  });
+  vid1.addEventListener("play", syncVid1UI);
+  vid1.addEventListener("pause", syncVid1UI);
+  vid1.addEventListener("ended", function () {
+    syncVid1UI();
+    cover1.classList.remove("hidden");
+    sub1.textContent = "看完啦！闹钟只管按时响，妈妈却先看小智反应再变招！";
+  });
+  vid1.addEventListener("timeupdate", function () {
+    var cur = vid1.currentTime || 0;
+    var dur = vid1.duration || 8;
+    progFill1.style.width = Math.min(100, (cur / dur) * 100) + "%";
+    time1.textContent = fmtTime(cur) + " / " + fmtTime(dur);
+    if (cur < 2.6) {
+      sub1.textContent = "闹钟拼命摇晃响铃，小智捂住耳朵呼呼大睡……";
+      clueCards[0].classList.add("lit");
+    } else if (cur < 5.0) {
+      sub1.textContent = "妈妈走进来一看：咦，闹钟响了怎么还没醒？";
+      clueCards[0].classList.add("lit");
+      clueCards[1].classList.add("lit");
+    } else {
+      sub1.textContent = "妈妈立刻换招轻拍肩膀，小智揉着眼睛坐起来啦！";
+      clueCards[0].classList.add("lit");
+      clueCards[1].classList.add("lit");
+      clueCards[2].classList.add("lit");
+    }
+  });
+  for (var c = 0; c < clueCards.length; c++) {
+    clueCards[c].addEventListener("click", function () {
+      this.classList.toggle("lit");
+      playTone([587.33, 783.99], 0.06, "triangle");
+    });
+  }
+
+  /* ========== 第 2 屏：全班 10 秒蒙眼挑战 ========== */
+  var pillBlind = document.getElementById("pillBlind");
+  var pillOpen = document.getElementById("pillOpen");
+  var clockFace = document.getElementById("clockFace");
+  var clockDigits = document.getElementById("clockDigits");
+  var clockSub = document.getElementById("clockSub");
+  var btnTimerMain = document.getElementById("btnTimerMain");
+  var btnResetTimer = document.getElementById("btnResetTimer");
+  var boxBlind = document.getElementById("boxBlind");
+  var valBlind = document.getElementById("valBlind");
+  var noteBlind = document.getElementById("noteBlind");
+  var boxOpen = document.getElementById("boxOpen");
+  var valOpen = document.getElementById("valOpen");
+  var noteOpen = document.getElementById("noteOpen");
+  var timerTakeaway = document.getElementById("timerTakeaway");
+  var btnGoS3 = document.getElementById("btnGoS3");
+
+  var timerMode = "blind"; // "blind" | "open"
+  var timerRunning = false;
+  var timerStartAt = 0;
+  var timerRaf = null;
+  var blindResult = null;
+  var openResult = null;
+
+  /* 简易彩带粒子（纯 2D Canvas，Win7 丝滑） */
+  var confCanvas = document.getElementById("confettiCanvas");
+  var confCtx = confCanvas.getContext("2d");
+  var confParts = [];
+  var confRaf = null;
+  function burstConfetti() {
+    var box = document.getElementById("stopwatchStage").getBoundingClientRect();
+    confCanvas.width = Math.max(300, Math.floor(box.width));
+    confCanvas.height = Math.max(240, Math.floor(box.height));
+    confParts = [];
+    var colors = ["#ffd166", "#5ef2be", "#ff7b54", "#4ea8de", "#fff3b0"];
+    for (var i = 0; i < 48; i++) {
+      var ang = Math.random() * Math.PI * 2;
+      var spd = 120 + Math.random() * 280;
+      confParts.push({
+        x: confCanvas.width * 0.5,
+        y: confCanvas.height * 0.45,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 140,
+        sz: 6 + Math.random() * 6,
+        col: colors[i % colors.length],
+        life: 1.0
+      });
+    }
+    var lastT = Date.now();
+    if (confRaf) cancelAnimationFrame(confRaf);
+    function step() {
+      var now = Date.now();
+      var dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+      confCtx.clearRect(0, 0, confCanvas.width, confCanvas.height);
+      var alive = 0;
+      for (var k = 0; k < confParts.length; k++) {
+        var p = confParts[k];
+        if (p.life <= 0) continue;
+        p.vy += 420 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt * 0.72;
+        if (p.life > 0) {
+          alive++;
+          confCtx.globalAlpha = Math.max(0, p.life);
+          confCtx.fillStyle = p.col;
+          confCtx.fillRect(p.x, p.y, p.sz, p.sz * 0.65);
+        }
+      }
+      confCtx.globalAlpha = 1;
+      if (alive > 0) confRaf = requestAnimationFrame(step);
+    }
+    confRaf = requestAnimationFrame(step);
+  }
+
+  function setTimerMode(mode) {
+    if (timerRunning) return;
+    timerMode = mode;
+    pillBlind.classList.toggle("active", mode === "blind");
+    pillOpen.classList.toggle("active", mode === "open");
+    clockDigits.className = "clock-digits";
+    clockDigits.textContent = "0.0 s";
+    if (mode === "blind") {
+      clockSub.textContent = "蒙眼模式：0.7 秒后数字会被盖住，靠感觉停在 3.0 秒！";
+      btnTimerMain.textContent = "① 开始蒙眼计时";
+    } else {
+      clockSub.textContent = "透明模式：全程看清数字，盯紧 3.0 秒立刻按停！";
+      btnTimerMain.textContent = "② 开始透明计时";
+    }
+  }
+
+  pillBlind.addEventListener("click", function () { setTimerMode("blind"); });
+  pillOpen.addEventListener("click", function () { setTimerMode("open"); });
+
+  function startStopwatch() {
+    timerRunning = true;
+    timerStartAt = Date.now();
+    playTone([523.25], 0.08, "sine");
+    btnTimerMain.textContent = "✋ 喊停！就现在！";
+    clockDigits.className = "clock-digits";
+    function tick() {
+      if (!timerRunning) return;
+      var sec = (Date.now() - timerStartAt) / 1000;
+      if (sec >= 9.9) {
+        stopStopwatch(false);
+        return;
+      }
+      if (timerMode === "blind" && sec >= 0.7) {
+        clockDigits.textContent = "?.? s";
+        clockDigits.className = "clock-digits covered";
+        clockSub.textContent = "数字已遮挡！心里默数到 3.0 秒立刻按停！";
+      } else {
+        clockDigits.textContent = sec.toFixed(1) + " s";
+        clockSub.textContent = timerMode === "blind" ? "马上要盖住数字啦……" : "眼睛盯紧 3.0 秒，快到就按停！";
+      }
+      timerRaf = requestAnimationFrame(tick);
+    }
+    timerRaf = requestAnimationFrame(tick);
+  }
+
+  function stopStopwatch(silent) {
+    if (!timerRunning) return;
+    timerRunning = false;
+    if (timerRaf) cancelAnimationFrame(timerRaf);
+    var sec = Math.min(9.9, (Date.now() - timerStartAt) / 1000);
+    if (silent) return;
+    var diff = Math.abs(sec - 3.0);
+    var good = diff <= 0.25;
+    clockDigits.textContent = sec.toFixed(1) + " s";
+    clockDigits.className = "clock-digits " + (good ? "bulls" : "covered");
+
+    if (timerMode === "blind") {
+      blindResult = sec;
+      valBlind.textContent = sec.toFixed(1) + " 秒（差 " + diff.toFixed(1) + " 秒）";
+      boxBlind.className = "round-box " + (good ? "done-ok" : "done-warn");
+      if (good) {
+        noteBlind.textContent = "哇塞竟然蒙准了！但看不到数字，下一次还能每次都准吗？";
+        clockSub.textContent = "运气爆棚！换②透明模式看看是不是稳准狠！";
+        playTone([523.25, 659.25, 783.99], 0.08, "sine");
+        burstConfetti();
+      } else {
+        noteBlind.textContent = sec < 3.0 ? "停早啦！看不见数字，心里数得太快了！" : "停晚啦！看不见数字，不知不觉就超了！";
+        clockSub.textContent = "哈哈翻车啦！现在切到「② 透明模式」看着数字再试！";
+        playTone([311.13, 246.94], 0.12, "triangle");
+        clockFace.classList.remove("shake");
+        void clockFace.offsetWidth;
+        clockFace.classList.add("shake");
+      }
+      setTimerMode("open");
+      clockDigits.textContent = sec.toFixed(1) + " s";
+      clockSub.textContent = "蒙眼停在 " + sec.toFixed(1) + " 秒！点下方按钮试一试「看着数字停」！";
+    } else {
+      openResult = sec;
+      valOpen.textContent = sec.toFixed(1) + " 秒（差 " + diff.toFixed(1) + " 秒）";
+      boxOpen.className = "round-box " + (good ? "done-ok" : "done-warn");
+      if (good) {
+        noteOpen.textContent = "精准命中！因为眼睛一直看到当前数字，快到 3.0 秒立刻调整松手！";
+        clockSub.textContent = "🎉 太准了！这就是「看得见结果」的力量！";
+        playTone([523.25, 659.25, 783.99, 1046.5], 0.08, "sine");
+        burstConfetti();
+      } else {
+        noteOpen.textContent = "差一点点！再盯紧 3.0 秒试一次，肯定比蒙眼稳多了！";
+        clockSub.textContent = "停在 " + sec.toFixed(1) + " 秒，可以再试一次刷新纪录！";
+        playTone([440, 523.25], 0.09, "sine");
+      }
+      btnTimerMain.textContent = "再挑战一次透明模式";
+      btnGoS3.classList.add("pulse-focus");
+    }
+
+    if (blindResult !== null && openResult !== null) {
+      timerTakeaway.innerHTML = "<strong>大发现：</strong>蒙眼 " + blindResult.toFixed(1) + "s vs 透明 " + openResult.toFixed(1) + "s！能看到结果就能及时调整——机器怎么学会这招？";
+    }
+  }
+
+  btnTimerMain.addEventListener("click", function () {
+    if (timerRunning) stopStopwatch(false);
+    else startStopwatch();
+  });
+  btnResetTimer.addEventListener("click", function () {
+    stopStopwatch(true);
+    blindResult = null;
+    openResult = null;
+    boxBlind.className = "round-box";
+    boxOpen.className = "round-box";
+    valBlind.textContent = "等你挑战";
+    noteBlind.textContent = "0.7 秒后数字会被盖住，只能心里默数靠感觉按停！";
+    valOpen.textContent = "还没开始";
+    noteOpen.textContent = "眼睛盯着跳动的数字，快到 3.0 秒时立刻松手按停！";
+    timerTakeaway.innerHTML = "<strong>想一想：</strong>为什么蒙眼常常差一大截，看着数字就能一秒停准？";
+    setTimerMode("blind");
+  });
+
+  /* ========== 第 3 屏：随机打乱直觉猜想卡（零高亮、支持撤回） ========== */
+  var GUESS_ITEMS = [
+    {
+      id: "louder",
+      title: "把马达和提示音开到最大，声音响一点就不会翻车！",
+      img: "./assets/scene_lunch.jpg"
+    },
+    {
+      id: "sensor",
+      title: "给机器装上“眼睛”查结果，再把结果传回去调整！",
+      img: "./assets/guess_sensor.jpg"
+    },
+    {
+      id: "color",
+      title: "给机器外壳刷上更醒目的颜色，看起来更聪明！",
+      img: "./assets/guess_washer.jpg"
+    }
+  ];
+  var shuffledGuesses = GUESS_ITEMS.slice();
+  for (var si = shuffledGuesses.length - 1; si > 0; si--) {
+    var sj = Math.floor(Math.random() * (si + 1));
+    var tmp = shuffledGuesses[si];
+    shuffledGuesses[si] = shuffledGuesses[sj];
+    shuffledGuesses[sj] = tmp;
+  }
+
+  var guessGrid = document.getElementById("guessGrid");
+  var btnUndoGuess = document.getElementById("btnUndoGuess");
+  var btnAfterGuess = document.getElementById("btnAfterGuess");
+  var guessTip = document.getElementById("guessTip");
+  var revealEcho = document.getElementById("revealEcho");
+  var pickedGuess = null;
+  var letters = ["猜想 A", "猜想 B", "猜想 C"];
+
+  function renderGuesses() {
+    guessGrid.innerHTML = "";
+    for (var i = 0; i < shuffledGuesses.length; i++) {
+      (function (item, idx) {
+        var card = document.createElement("button");
+        card.type = "button";
+        card.className = "guess-card" + (pickedGuess && pickedGuess.id === item.id ? " picked" : "");
+        card.innerHTML =
+          '<div class="guess-img"><img src="' + item.img + '" alt=""></div>' +
+          '<span class="guess-badge">' + letters[idx] + (pickedGuess && pickedGuess.id === item.id ? " · 已选" : "") + '</span>' +
+          '<p class="guess-title">' + item.title + '</p>';
+        card.addEventListener("click", function () {
+          pickedGuess = item;
+          playTone([587.33, 783.99], 0.07, "sine");
+          renderGuesses();
+          btnUndoGuess.disabled = false;
+          btnAfterGuess.disabled = false;
+          btnAfterGuess.classList.add("pulse-focus");
+          guessTip.textContent = "已记下你的直觉猜想！等会进校园现场亲自验证吧！";
+          revealEcho.textContent = "你刚才的直觉猜想：「" + item.title + "」——马上进校园验证真假！";
+        });
+        guessGrid.appendChild(card);
+      })(shuffledGuesses[i], i);
+    }
+  }
+  renderGuesses();
+
+  btnUndoGuess.addEventListener("click", function () {
+    pickedGuess = null;
+    renderGuesses();
+    btnUndoGuess.disabled = true;
+    btnAfterGuess.disabled = true;
+    btnAfterGuess.classList.remove("pulse-focus");
+    guessTip.textContent = "已撤回！重新选一张你觉得最有可能的猜想卡。";
+    revealEcho.textContent = "带着好奇出发：一起去直饮台、值日室和热餐台亲自验证吧！";
+  });
+
+  /* ========== 剧情回放 / 校园短片弹窗（首帧 [×] / Esc 立即可关，禁自动播） ========== */
+  var videoModal = document.getElementById("videoModal");
+  var modalVideo = document.getElementById("modalVideo");
+  var modalTitle = document.getElementById("modalTitle");
+  var btnCloseModal = document.getElementById("btnCloseModal");
+  var tabAlarm = document.getElementById("tabAlarm");
+  var tabCampus = document.getElementById("tabCampus");
+
+  function loadModalClip(which) {
+    modalVideo.pause();
+    if (which === "alarm") {
+      modalTitle.textContent = "短片 1：闹钟拼命响 vs 妈妈看反应叫醒";
+      modalVideo.poster = "./assets/scene_alarm.jpg";
+      modalVideo.src = "./assets/intro_alarm_mom.mp4";
+      tabAlarm.style.borderColor = "#f5a623";
+      tabCampus.style.borderColor = "rgba(255,227,153,0.45)";
+    } else {
+      modalTitle.textContent = "短片 2：校园三大翻车求助现场";
+      modalVideo.poster = "./assets/scene_lunch.jpg";
+      modalVideo.src = "./assets/intro_campus_oops.mp4";
+      tabCampus.style.borderColor = "#f5a623";
+      tabAlarm.style.borderColor = "rgba(255,227,153,0.45)";
+    }
+    modalVideo.load();
+    /* 默认绝不自动播放，由老师或学生点击播放 */
+  }
+
+  function openModal(which) {
+    if (vid1 && !vid1.paused) { vid1.pause(); syncVid1UI(); }
+    loadModalClip(which || "campus");
+    videoModal.classList.add("open");
+    btnCloseModal.focus();
+  }
+  function closeModal() {
+    modalVideo.pause();
+    videoModal.classList.remove("open");
+  }
+
+  document.getElementById("btnPlayCampusModal").addEventListener("click", function () { openModal("campus"); });
+  document.getElementById("btnTopReplay").addEventListener("click", function () { openModal("alarm"); });
+  document.getElementById("btnRevealReplay").addEventListener("click", function () { openModal("alarm"); });
+  btnCloseModal.addEventListener("click", closeModal);
+  tabAlarm.addEventListener("click", function () { loadModalClip("alarm"); });
+  tabCampus.addEventListener("click", function () { loadModalClip("campus"); });
+  videoModal.addEventListener("click", function (ev) {
+    if (ev.target === videoModal) closeModal();
+  });
+
+  /* 进入主课堂 */
+  function enterClassroom() {
+    window.location.href = getNextUrl();
+  }
+  document.getElementById("btnEnterClassroom").addEventListener("click", enterClassroom);
+  document.getElementById("btnTopEnter").addEventListener("click", enterClassroom);
+
+  /* 键盘快捷键 */
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape" && videoModal.classList.contains("open")) {
+      ev.preventDefault();
+      closeModal();
+      return;
+    }
+    if (videoModal.classList.contains("open")) return;
+    if (ev.key === "ArrowRight") {
+      ev.preventDefault();
+      showSlide(current + 1);
+    } else if (ev.key === "ArrowLeft") {
+      ev.preventDefault();
+      showSlide(current - 1);
+    } else if (ev.key === " " && current === 1) {
+      ev.preventDefault();
+      if (timerRunning) stopStopwatch(false);
+      else startStopwatch();
+    } else if (ev.key === "Backspace" && current === 2 && pickedGuess) {
+      ev.preventDefault();
+      btnUndoGuess.click();
+    }
+  });
+})();
+</script>
+</body>
+</html>

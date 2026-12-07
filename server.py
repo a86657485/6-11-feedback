@@ -14,7 +14,7 @@ import threading
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from roster_loader import resolve_roster
 from scoring import HINT_QUOTA, KNOWLEDGE_LINE_NOTE, REWARD_LINE_NOTE, HINT_NOTE
@@ -24,6 +24,7 @@ from store import CLASS_COUNTS, Store, now
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 GODOT_EXPORT = ROOT / "godot" / "export" / "web"
+INTRO_DIR = ROOT / "intro"
 # 禁课堂端口；也不占曾用课堂服务
 FORBIDDEN_PORTS = {8797, 8809, 8766, 8878, 8782, 8830, 8829}
 GZIP_EXTS = {".wasm", ".js", ".css", ".html", ".svg", ".json"}
@@ -266,6 +267,29 @@ class Handler(BaseHTTPRequestHandler):
         if not head_only:
             self._write_bytes(data)
 
+    def _resolve_intro_file(self, path: str) -> Path | None:
+        if not INTRO_DIR.is_dir():
+            return None
+        if path in {"/intro/", "/intro/index.html", "/intro/intro.html"}:
+            target = INTRO_DIR / "intro.html"
+            return target if target.is_file() else None
+        if path.startswith("/intro/"):
+            rel = unquote(path[len("/intro/") :]).lstrip("/")
+            if not rel:
+                target = INTRO_DIR / "intro.html"
+                return target if target.is_file() else None
+            base = INTRO_DIR.resolve()
+            candidate = (base / rel).resolve()
+            if str(candidate).startswith(str(base) + os.sep) and candidate.is_file():
+                return candidate
+        return None
+
+    def _send_redirect(self, location: str):
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def do_HEAD(self):
         parsed = urlparse(self.path)
         path = parsed.path
@@ -273,6 +297,17 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/":
                 index = GODOT_EXPORT / "index.html"
                 return self.send_file(index if index.is_file() else (STATIC / "student.html"), head_only=True)
+            if path == "/intro":
+                loc = "/intro/" + (f"?{parsed.query}" if parsed.query else "")
+                return self._send_redirect(loc)
+            if path.startswith("/intro/"):
+                intro_file = self._resolve_intro_file(path)
+                if intro_file is not None:
+                    return self.send_file(intro_file, head_only=True)
+                self.send_response(404)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             if path in {"/teacher", "/teacher/", "/teacher/index.html"}:
                 return self.send_file(STATIC / "teacher.html", head_only=True)
             if path in {"/teacher/test.html", "/teacher/answers"}:
@@ -417,6 +452,14 @@ class Handler(BaseHTTPRequestHandler):
             if path in {"/reward-pending", "/reward-pending/", "/reward", "/reward/"}:
                 # 奖励壳未对齐：只给说明页，不提供未对齐可玩成品
                 return self.send_file(STATIC / "reward_pending.html")
+            if path == "/intro":
+                loc = "/intro/" + (f"?{parsed.query}" if parsed.query else "")
+                return self._send_redirect(loc)
+            if path.startswith("/intro/"):
+                intro_file = self._resolve_intro_file(path)
+                if intro_file is not None:
+                    return self.send_file(intro_file)
+                return self.send_json(404, {"error": "not found"})
             if path == "/":
                 index = GODOT_EXPORT / "index.html"
                 if index.is_file():

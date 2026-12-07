@@ -35,5 +35,14 @@ if _export.exists():
     et = _export.read_text(encoding="utf-8")
     if "Microsoft YaHei" not in et or "SimHei" not in et:
         fail("export index.html missing YaHei/SimHei font fallback")
+_intro = ROOT / "intro" / "intro.html"
+if _intro.exists():
+    it = _intro.read_text(encoding="utf-8")
+    if "/teacher" in it:
+        fail("intro.html exposes /teacher")
+    if "autoplay" in it.lower():
+        fail("intro.html contains autoplay")
+    if "showModal" in it or "inset:" in it:
+        fail("intro.html contains non-Win7 CSS/API")
 print("static_audit", "PASS" if ok else "FAIL")
 sys.exit(0 if ok else 1)
