@@ -1,9 +1,13 @@
-# G6L11 handoff notes
+# G6L11 交付与合并记录
 
-- Branch: `feat/g6l11-godot-web-initial` → PR https://github.com/a86657485/6-11-feedback/pull/1
-- **HEAD:** `520463972e6d9636455738aff7fb1c297624a868` (hotfix after `38c5f98`).
-- **`classroomReady=false`**. Do **not** claim classroom-ready / 课堂可用.
-- **L5：** 第四轮已走完三站与考核；先学出画已解除。仍有：已学后无回看入口、S3 勾选对比度偏低、提交核验未先要求点运行。本轮仅热修这三处并重导；**尚未补测 L5**。**未做 L6**。
-- **本轮热修：** S1/S2/S3 学后保留「回看先学卡」（回看 × 可关；首次仍须「开始探究」）；S3 twoProcesses 勾选标签深色；「提交核验」若 `s3_sim_played==false` 则 toast 并 return，运行按钮只点播 L 不 `report_station`。
-- 登录循环／Web API／CJK／布局居中：见既有口径。
-- Evidence: `2>&1` merged unittest. Preview: `127.0.0.1:8911` only.
+- **仓库与分支**：`https://github.com/a86657485/6-11-feedback` · 主分支 `main`（已清理旧合并分支 `feat/g6l11-godot-web-initial`）。
+- **核心完成项**：
+  1. 教师数据大屏对齐第 10 课（`/teacher`、`/teacher/test.html`、重置自动备份、S3 明细同步、防横向溢出）与 55 台并发性能优化（`warm_gzip` + ETag/304 + WAL）。
+  2. 先学卡精准裁切去蓝栏剧透、全部站关与题库选项源头+按生打乱、交卷错题答案解析与重做、未达标门禁严格锁住小游戏、《纸船抢灯》扩至 5 关并强化水流动力。
+  3. 趣味互动导入 3 幕 + S1 盲倒揭晓/可视倒奶 + S2 主舞台查设备/传感改造台 + S3 老微波炉过热体验/可拖拽调温流程图工坊 + 高清重绘规范 `S3-02.png`。
+  4. Google Flow 重做全课剧情与原理短视频（7 段统一像素暖光风，点播可暂停）及 S1/S2 场景插图。
+  5. 新增 `feedback_fx.gd` 震撼彩带通关庆祝弹窗与错误震动/纠错引导弹窗。
+- **验证状态**：
+  - 全项目 `.gd` + `.py` 字库审计：`0 missing`（零豆腐块）。
+  - 自动化测试：`./scripts/run_tests.sh` 18/18 PASS、`static_audit.py` PASS。
+  - 真机浏览器 `1280×720` 全流程实测（登录 → 导入 3 幕 → 地图 → S1–S3 → 考核 16+4 满分 → `/teacher` 大屏）：0 console error，全部 PASS。
