@@ -34,7 +34,7 @@
   var BOAT_HALF_WIDTH = 0.082;
   var COLORS = { safe: "#82e5c5", narrow: "#ffc56d", blocked: "#f06a6a", soft: "#e9e0be" };
 
-  // 5 关递进配置：航道数、水流强度、门宽、航速、暗红礁石封道逐关提升
+  // 5 关递进配置：航道数、强水流动力、门宽、航速、暗红礁石封道逐关提升
   var LEVELS = [
     {
       name: "暮色初航",
@@ -44,116 +44,121 @@
       target: 7,
       wide: 0.28,
       narrow: 0.175,
-      steerGain: 4.5,
-      maxSteer: 1.32,
-      response: 8.2,
+      steerGain: 3.6,
+      maxSteer: 1.65,
+      response: 7.5,
       lookAhead: 9.8,
+      surge: 0.28,
       gates: [
-        { at: 4.6, narrow: 1, current: 0.22 },
-        { at: 9.2, narrow: 0, current: 0.58 },
-        { at: 13.8, narrow: 1, current: -0.56 },
-        { at: 18.4, narrow: 0, current: 0.65 },
-        { at: 23.0, narrow: 1, current: -0.62 },
-        { at: 27.6, narrow: 0, current: 0.68 },
-        { at: 32.0, narrow: 1, current: -0.66 }
+        { at: 4.6, narrow: 1, current: 0.55 },
+        { at: 9.2, narrow: 0, current: 0.88 },
+        { at: 13.8, narrow: 1, current: -0.92 },
+        { at: 18.4, narrow: 0, current: 0.98 },
+        { at: 23.0, narrow: 1, current: -0.96 },
+        { at: 27.6, narrow: 0, current: 1.04 },
+        { at: 32.0, narrow: 1, current: -1.05 }
       ]
     },
     {
       name: "急流回弯",
-      desc: "水流骤强、门距更密！船靠反馈纠偏需要时间，提前换道才能稳穿窄门（目标 9 盏）。",
+      desc: "急流冲偏明显、门距更密！船靠反馈纠偏需要时间，提前换道才能稳穿窄门（目标 9 盏）。",
       lanes: [-0.52, 0.52],
       duration: 33,
       target: 9,
       wide: 0.25,
       narrow: 0.165,
-      steerGain: 4.2,
-      maxSteer: 1.28,
-      response: 7.4,
+      steerGain: 3.4,
+      maxSteer: 1.75,
+      response: 6.8,
       lookAhead: 8.6,
+      surge: 0.38,
       gates: [
-        { at: 4.2, narrow: 0, current: 0.78 },
-        { at: 8.0, narrow: 1, current: -0.86 },
-        { at: 11.8, narrow: 0, current: 0.92 },
-        { at: 15.6, narrow: 1, current: -0.95 },
-        { at: 19.4, narrow: 1, current: 0.96 },
-        { at: 23.2, narrow: 0, current: -1.02 },
-        { at: 27.0, narrow: 1, current: 1.05 },
-        { at: 30.8, narrow: 0, current: -1.04 }
+        { at: 4.2, narrow: 0, current: 1.18 },
+        { at: 8.0, narrow: 1, current: -1.28 },
+        { at: 11.8, narrow: 0, current: 1.36 },
+        { at: 15.6, narrow: 1, current: -1.42 },
+        { at: 19.4, narrow: 1, current: 1.44 },
+        { at: 23.2, narrow: 0, current: -1.50 },
+        { at: 27.0, narrow: 1, current: 1.54 },
+        { at: 30.8, narrow: 0, current: -1.55 }
       ]
     },
     {
       name: "三道灯阵",
-      desc: "解锁【中间航道】！注意避开暗红色礁石封道（×），选准窄门连击得分（目标 11 盏）。",
+      desc: "解锁【中间航道】！激流冲刷下避开暗红礁石封道（×），选准窄门连击得分（目标 11 盏）。",
       lanes: [-0.58, 0.0, 0.58],
       duration: 35,
       target: 11,
       wide: 0.23,
       narrow: 0.155,
-      steerGain: 4.3,
-      maxSteer: 1.35,
-      response: 7.6,
+      steerGain: 3.5,
+      maxSteer: 1.85,
+      response: 7.0,
       lookAhead: 8.4,
+      surge: 0.44,
       gates: [
-        { at: 4.2, narrow: 1, blocked: [0], current: 0.55 },
-        { at: 7.8, narrow: 2, blocked: [1], current: -0.72 },
-        { at: 11.4, narrow: 0, blocked: [2], current: 0.85 },
-        { at: 15.0, narrow: 1, blocked: [2], current: -0.88 },
-        { at: 18.6, narrow: 2, blocked: [0], current: 0.92 },
-        { at: 22.2, narrow: 0, blocked: [1], current: -0.95 },
-        { at: 25.8, narrow: 1, blocked: [0], current: 0.98 },
-        { at: 29.4, narrow: 2, blocked: [1], current: -1.02 },
-        { at: 33.0, narrow: 0, blocked: [2], current: 1.05 }
+        { at: 4.2, narrow: 1, blocked: [0], current: 0.96 },
+        { at: 7.8, narrow: 2, blocked: [1], current: -1.16 },
+        { at: 11.4, narrow: 0, blocked: [2], current: 1.30 },
+        { at: 15.0, narrow: 1, blocked: [2], current: -1.38 },
+        { at: 18.6, narrow: 2, blocked: [0], current: 1.44 },
+        { at: 22.2, narrow: 0, blocked: [1], current: -1.48 },
+        { at: 25.8, narrow: 1, blocked: [0], current: 1.52 },
+        { at: 29.4, narrow: 2, blocked: [1], current: -1.56 },
+        { at: 33.0, narrow: 0, blocked: [2], current: 1.60 }
       ]
     },
     {
       name: "阵风乱流",
-      desc: "强侧流来回切换、窄门更窄！反馈滞后感增强，必须看清箭流提前抢位（目标 13 盏）。",
+      desc: "狂流来回切换、窄门更窄！反馈滞后感增强，必须看清箭流提前抢位（目标 13 盏）。",
       lanes: [-0.60, 0.0, 0.60],
       duration: 34,
       target: 13,
       wide: 0.21,
       narrow: 0.148,
-      steerGain: 4.1,
-      maxSteer: 1.38,
-      response: 7.0,
+      steerGain: 3.3,
+      maxSteer: 1.92,
+      response: 6.5,
       lookAhead: 7.6,
+      surge: 0.52,
       gates: [
-        { at: 3.8, narrow: 2, blocked: [0], current: -0.95 },
-        { at: 7.0, narrow: 0, blocked: [1], current: 1.08 },
-        { at: 10.2, narrow: 1, blocked: [2], current: -1.12 },
-        { at: 13.4, narrow: 2, blocked: [1], current: 1.16 },
-        { at: 16.6, narrow: 0, blocked: [2], current: -1.18 },
-        { at: 19.8, narrow: 1, blocked: [0], current: 1.22 },
-        { at: 23.0, narrow: 2, blocked: [0], current: -1.24 },
-        { at: 26.2, narrow: 0, blocked: [1], current: 1.26 },
-        { at: 29.4, narrow: 1, blocked: [2], current: -1.28 },
-        { at: 32.5, narrow: 2, blocked: [1], current: 1.28 }
+        { at: 3.8, narrow: 2, blocked: [0], current: -1.42 },
+        { at: 7.0, narrow: 0, blocked: [1], current: 1.56 },
+        { at: 10.2, narrow: 1, blocked: [2], current: -1.64 },
+        { at: 13.4, narrow: 2, blocked: [1], current: 1.70 },
+        { at: 16.6, narrow: 0, blocked: [2], current: -1.74 },
+        { at: 19.8, narrow: 1, blocked: [0], current: 1.78 },
+        { at: 23.0, narrow: 2, blocked: [0], current: -1.82 },
+        { at: 26.2, narrow: 0, blocked: [1], current: 1.84 },
+        { at: 29.4, narrow: 1, blocked: [2], current: -1.86 },
+        { at: 32.5, narrow: 2, blocked: [1], current: 1.88 }
       ]
     },
     {
       name: "反馈大师赛",
-      desc: "终极挑战！双礁石封道逼出唯一窄门通道，超快节奏＋狂澜侧流（目标 15 盏）。",
+      desc: "终极挑战！双礁石封道逼出唯一窄门通道，超快节奏＋狂澜激流（目标 15 盏）。",
       lanes: [-0.60, 0.0, 0.60],
       duration: 35,
       target: 15,
       wide: 0.20,
       narrow: 0.142,
-      steerGain: 4.2,
-      maxSteer: 1.44,
-      response: 7.2,
+      steerGain: 3.35,
+      maxSteer: 2.02,
+      response: 6.6,
       lookAhead: 7.1,
+      surge: 0.60,
       gates: [
-        { at: 3.6, narrow: 1, blocked: [0], current: 1.05 },
-        { at: 6.5, narrow: 2, blocked: [0, 1], current: -1.18 },
-        { at: 9.4, narrow: 0, blocked: [1], current: 1.24 },
-        { at: 12.3, narrow: 1, blocked: [0, 2], current: -1.28 },
-        { at: 15.2, narrow: 2, blocked: [1], current: 1.32 },
-        { at: 18.1, narrow: 0, blocked: [1, 2], current: -1.36 },
-        { at: 21.0, narrow: 1, blocked: [2], current: 1.38 },
-        { at: 23.9, narrow: 2, blocked: [0, 1], current: -1.40 },
-        { at: 26.8, narrow: 0, blocked: [1], current: 1.42 },
-        { at: 29.7, narrow: 1, blocked: [0, 2], current: -1.44 },
-        { at: 32.8, narrow: 2, blocked: [0, 1], current: 1.45 }
+        { at: 3.6, narrow: 1, blocked: [0], current: 1.58 },
+        { at: 6.5, narrow: 2, blocked: [0, 1], current: -1.72 },
+        { at: 9.4, narrow: 0, blocked: [1], current: 1.82 },
+        { at: 12.3, narrow: 1, blocked: [0, 2], current: -1.88 },
+        { at: 15.2, narrow: 2, blocked: [1], current: 1.94 },
+        { at: 18.1, narrow: 0, blocked: [1, 2], current: -1.98 },
+        { at: 21.0, narrow: 1, blocked: [2], current: 2.02 },
+        { at: 23.9, narrow: 2, blocked: [0, 1], current: -2.06 },
+        { at: 26.8, narrow: 0, blocked: [1], current: 2.10 },
+        { at: 29.7, narrow: 1, blocked: [0, 2], current: -2.12 },
+        { at: 32.8, narrow: 2, blocked: [0, 1], current: 2.15 }
       ]
     }
   ];
@@ -501,9 +506,10 @@
   }
 
   function waterPush(time) {
-    var push = 0;
-    curLevel().gates.forEach(function (gate) {
-      var p = (time - gate.at + 2.3) / 3.0;
+    var lv = curLevel();
+    var push = Math.sin(time * (1.25 + levelIndex * 0.25)) * (lv.surge || 0.28);
+    lv.gates.forEach(function (gate) {
+      var p = (time - gate.at + 2.5) / 3.2;
       if (p > 0 && p < 1) push += gate.current * Math.sin(Math.PI * p);
     });
     return push;
@@ -643,22 +649,23 @@
     var force = waterPush(elapsed);
     if (Math.abs(force) < 0.08) return;
     var sign = force > 0 ? 1 : -1;
-    var lines = Math.abs(force) > 0.9 ? 9 : 6;
+    var strong = Math.abs(force) > 1.15;
+    var lines = strong ? 11 : 7;
     context.save();
-    context.globalAlpha = Math.min(0.92, 0.32 + Math.abs(force) * 0.52);
+    context.globalAlpha = Math.min(0.95, 0.35 + Math.abs(force) * 0.42);
     for (var i = 0; i < lines; i += 1) {
-      var speed = 1.48 + Math.abs(force) * 0.85;
-      var stepPos = (elapsed * speed + i * 0.31) % 2.4;
-      var x = (0.5 + sign * (stepPos - 1.2) * 0.37) * WIDTH;
-      var y = HEIGHT * (0.58 + i * 0.028);
-      var width = 38 + i * 3;
+      var speed = 1.7 + Math.abs(force) * 1.05;
+      var stepPos = (elapsed * speed + i * 0.27) % 2.4;
+      var x = (0.5 + sign * (stepPos - 1.2) * 0.39) * WIDTH;
+      var y = HEIGHT * (0.55 + i * 0.024);
+      var width = 42 + i * 3;
       context.beginPath();
       context.moveTo(x - sign * width, y + 3);
-      context.quadraticCurveTo(x, y - 8, x + sign * width, y);
-      context.lineWidth = Math.abs(force) > 0.9 ? 2.4 : 1.8;
-      context.strokeStyle = Math.abs(force) > 0.9 ? "#7fd8ff" : "#a5dffc";
+      context.quadraticCurveTo(x, y - 9, x + sign * width, y);
+      context.lineWidth = strong ? 2.8 : 2.0;
+      context.strokeStyle = strong ? "#6ee7ff" : "#a5dffc";
       context.stroke();
-      stroke([[x + sign * (width - 9), y - 6], [x + sign * width, y], [x + sign * (width - 9), y + 7]], "#beeef4", 2.0);
+      stroke([[x + sign * (width - 10), y - 7], [x + sign * width, y], [x + sign * (width - 10), y + 8]], "#d6f6ff", strong ? 2.4 : 2.0);
     }
     context.restore();
   }
@@ -775,7 +782,7 @@
   function drawBoat() {
     var point = project(boat.x, 1);
     var bob = Math.sin(elapsed * 8) * (playing ? 2.4 : 0);
-    var tilt = boat.velocity * 0.16;
+    var tilt = boat.velocity * 0.22;
     oval(point.x, point.y + 8, 39, 10, "rgba(0,25,42,0.45)");
     context.save();
     context.translate(point.x, point.y + bob);
