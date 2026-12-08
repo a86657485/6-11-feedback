@@ -22,6 +22,8 @@
     document.getElementById("mode-agile")
   ];
   var levelLabel = document.getElementById("level");
+  var lifeBox = document.getElementById("life-box");
+  var lifeLabel = document.getElementById("life");
   var scoreLabel = document.getElementById("score");
   var timeLabel = document.getElementById("time");
   var roundLabel = document.getElementById("round");
@@ -32,7 +34,11 @@
   var learningTotal = document.getElementById("learning-total");
   var learningPrompt = document.getElementById("learning-prompt");
   var learningChoices = document.getElementById("learning-answers");
-  var learningButtons = [document.getElementById("learning-answer-a"), document.getElementById("learning-answer-b")];
+  var learningButtons = [
+    document.getElementById("learning-answer-a"),
+    document.getElementById("learning-answer-b"),
+    document.getElementById("learning-answer-c")
+  ];
   var learningAward = document.getElementById("learning-award");
   var learningFeedback = document.getElementById("learning-feedback");
   var learningNext = document.getElementById("learning-next");
@@ -54,8 +60,8 @@
   var LEVELS = [
     {
       name: "暮色初航",
-      badge: "基础闭环",
-      desc: "熟悉选门与顶部【实时偏差仪】：宽门 +1，窄门 +2，点亮 7 盏灯晋级。",
+      badge: "一命入门＋偏差仪",
+      desc: "每关只有 1 条命！避开暗红礁石门，宽门 +1、窄门 +2，点亮 7 盏灯晋级。",
       lanes: [-0.50, 0.50],
       duration: 26,
       target: 7,
@@ -69,17 +75,17 @@
       gates: [
         { at: 3.6, narrow: 1, current: 0.60 },
         { at: 7.2, narrow: 0, current: 0.85 },
-        { at: 10.8, narrow: 1, current: -0.90 },
+        { at: 10.8, narrow: 1, blocked: [0], current: -0.90 },
         { at: 14.4, narrow: 0, current: 0.95 },
         { at: 18.0, narrow: 1, current: -0.95 },
-        { at: 21.4, narrow: 0, current: 1.00 },
+        { at: 21.4, narrow: 0, blocked: [1], current: 1.00 },
         { at: 24.6, narrow: 1, current: -1.00 }
       ]
     },
     {
       name: "急流回弯",
-      badge: "侧流纠偏",
-      desc: "左右急流交替推偏！观察偏差仪，提前 1 秒切换航道给反馈留出纠偏时间（目标 9 盏）。",
+      badge: "侧流纠偏＋暗礁",
+      desc: "左右急流交替推偏，暗礁增多！提前 1 秒切换航道避礁并稳穿窄门（目标 9 盏）。",
       lanes: [-0.52, 0.52],
       duration: 27,
       target: 9,
@@ -92,12 +98,12 @@
       surge: 0.19,
       gates: [
         { at: 3.4, narrow: 0, current: 1.10 },
-        { at: 6.6, narrow: 1, current: -1.18 },
+        { at: 6.6, narrow: 1, blocked: [0], current: -1.18 },
         { at: 9.8, narrow: 0, current: 1.24 },
         { at: 13.0, narrow: 1, current: -1.28 },
-        { at: 16.2, narrow: 1, current: 1.30 },
+        { at: 16.2, narrow: 1, blocked: [0], current: 1.30 },
         { at: 19.4, narrow: 0, current: -1.34 },
-        { at: 22.6, narrow: 1, current: 1.36 },
+        { at: 22.6, narrow: 1, blocked: [0], current: 1.36 },
         { at: 25.6, narrow: 0, current: -1.38 }
       ]
     },
@@ -343,11 +349,117 @@
     }
   ];
 
+  // 8 道本课核心重难点题库（撞礁后轮换抽题 + Fisher-Yates 随机打乱全部 3 个选项，答对才解锁重开）
+  var RESCUE_BANK = [
+    {
+      tag: "重点 · 认识反馈",
+      prompt: "倒牛奶时，人能刚好在刻度线停住，其中属于「获取反馈」的是哪一步？",
+      options: [
+        "观察杯子里液面高度的变化",
+        "把牛奶壶提得更高一点",
+        "换一个颜色更鲜艳的杯子"
+      ],
+      answer: 0,
+      hint: "想一想：哪一步是在「看当前已经产生的效果」？",
+      reason: "正确！通过眼睛观察液面高度变化，就是获取关于倒奶结果的「反馈」，再决定停不停手。"
+    },
+    {
+      tag: "难点 · 人与设备获取反馈",
+      prompt: "普通洗衣机定时停了但袖口仍有泥点，爸爸检查后重洗了一遍。谁在获取反馈？",
+      options: [
+        "爸爸（人）通过检查衣物获取反馈",
+        "洗衣机响铃时自己发现袖口没洗净",
+        "水龙头自己检测到衣服还很脏"
+      ],
+      answer: 0,
+      hint: "回想值日室线索：洗衣机停转时它自己知道洗干净了吗？",
+      reason: "正确！普通定时洗衣机自己看不见洗净效果，是靠人检查衣物获取反馈后再调整的。"
+    },
+    {
+      tag: "重点 · 让设备自己知效果",
+      prompt: "想让普通定时微波炉自己知道食物有没有热透，最关键要给它加装什么？",
+      options: [
+        "检测食物温度的传感器装置",
+        "声音更响亮的倒计时蜂鸣器",
+        "更炫酷的彩色指示灯外壳"
+      ],
+      answer: 0,
+      hint: "单靠声音大或外观亮，机器能知道饭盒中心到底多少度吗？",
+      reason: "正确！加装温度检测装置后，微波炉就能自己测出食物温度数据，真正「知道效果」。"
+    },
+    {
+      tag: "核心难点 · 含反馈过程图",
+      prompt: "和无反馈微波炉相比，具备反馈的微波炉工作过程多出了哪两个关键环节？",
+      options: [
+        "检测食物温度 + 把检测数据与期望值比较",
+        "把定时旋钮拧更大 + 提高转盘转速",
+        "增加加热功率 + 延长蜂鸣器响铃时间"
+      ],
+      answer: 0,
+      hint: "对照热餐台流程图：多出的两步一个负责「测结果」，一个负责「和目标比一比」。",
+      reason: "正确！具备反馈的控制系统比开环多出了「检测」与「比较」两个核心过程。"
+    },
+    {
+      tag: "核心难点 · 设定值与检测值",
+      prompt: "给微波炉加上反馈回边后，输入端应该怎样处理「设定的温度阈值」和「检测温度」？",
+      options: [
+        "同时保留温度阈值和检测数据，供计算环节比较",
+        "用检测到的温度直接删掉并替代原来的温度阈值",
+        "只保留定时秒数，把检测温度直接丢弃"
+      ],
+      answer: 0,
+      hint: "如果删掉了设定目标（阈值），控制器拿检测温度去和谁比较呢？",
+      reason: "正确！设定值是「期望效果」，检测值是「实际效果」，必须同时保留才能比较出偏差。"
+    },
+    {
+      tag: "核心难点 · 反馈回边作用",
+      prompt: "在含反馈微波炉示意图中，从输出端连回输入／计算侧的「回边」有什么作用？",
+      options: [
+        "把检测到的结果信息传回控制侧，作为调整依据",
+        "只是用来连接电源，给微波炉提供更高电压",
+        "为了让流程图看起来更对称美观，没有实际作用"
+      ],
+      answer: 0,
+      hint: "检测出食物温度后，如果不把这条信息送回去，控制器能知道吗？",
+      reason: "正确！回边把「结果检测信息」送回输入／计算端，形成闭环，机器才能依据结果调整指令。"
+    },
+    {
+      tag: "重点 · 比较与生成指令",
+      prompt: "含反馈微波炉设定目标 60℃，当检测到饭盒实际温度已达 65℃ 时，控制器会发出什么指令？",
+      options: [
+        "发出「不加热／停止加热」指令，防止过热",
+        "继续全力加热直到把饭盒烤焦",
+        "把设定目标自动改成 100℃ 继续加热"
+      ],
+      answer: 0,
+      hint: "实际温度 65℃ 已经达到并超过期望 60℃ 了，还需要继续加热吗？",
+      reason: "正确！比较发现检测温度 ≥ 设定阈值，控制器立刻生成「不加热」指令，精准控温防过热。"
+    },
+    {
+      tag: "难点 · 闭环迁移应用",
+      prompt: "在《纸船抢灯》中，纸船被急流推偏后，控制器必须先做什么才能决定往左还是往右划？",
+      options: [
+        "检测当前实际船位，并与目标航道位置比较",
+        "不看船在哪里，固定每隔 1 秒往左划一次",
+        "把纸船的船帆涂成金色就能自动直线航行"
+      ],
+      answer: 0,
+      hint: "看看水道顶部的偏差仪，绿色目标点和金色船位点在做什么？",
+      reason: "正确！先检测实际船位、再与目标航道比较得出偏差方向，才能送出准确的纠偏指令。"
+    }
+  ];
+
   var levelIndex = 0;
   var maxClearedLevel = 0;
   var starsByLevel = {};
   var controllerMode = "balanced";
   var playing = false;
+  var lives = 1;
+  var reefCrashed = false;
+  var reefHits = 0;
+  var rescueAnswered = 0;
+  var rescueCursor = 0;
+  var quizMode = "none"; // "none" | "post_level" | "reef_rescue"
   var elapsed = 0;
   var timestamp = null;
   var score = 0;
@@ -434,7 +546,7 @@
         var starStr = st > 0 ? ("★★★".slice(0, st)) : (locked ? "🔒" : "·");
         btn.innerHTML = "<span>" + (idx + 1) + "</span><span class=\"lvl-stars\">" + starStr + "</span>";
         btn.addEventListener("click", function () {
-          if (locked || (!quizCompleted && !learningQuiz.hidden)) return;
+          if (locked || !learningQuiz.hidden) return;
           levelIndex = idx;
           var lv = curLevel();
           setText(kicker, "第 " + (idx + 1) + " / " + LEVELS.length + " 关 · " + lv.name + "（" + lv.badge + "）");
@@ -547,12 +659,21 @@
     note.stop(time + 0.28);
   }
 
+  function updateLifeUI() {
+    setText(lifeLabel, (lives > 0 ? "♥ " : "♡ ") + lives + "/1");
+    if (lifeBox) lifeBox.classList.toggle("dead", lives <= 0);
+  }
+
   function startLevel(idx) {
     if (playing) return;
     if (typeof idx === "number") levelIndex = clamp(idx, 0, LEVELS.length - 1);
     var lv = curLevel();
     setupAudio();
     playing = true;
+    lives = 1;
+    reefCrashed = false;
+    quizMode = "none";
+    updateLifeUI();
     elapsed = 0;
     timestamp = null;
     score = 0;
@@ -571,6 +692,7 @@
     learningNext.hidden = true;
     if (replayBtn) replayBtn.hidden = true;
     overlay.classList.remove("quiz-round");
+    overlay.classList.remove("reef-crash");
     stage.classList.remove("has-learning-quiz");
     boat = { x: lv.lanes[chosen], velocity: 0 };
     sensedX = boat.x;
@@ -602,10 +724,74 @@
           totalLights: totalLights,
           quizScore: learningScore,
           quizCompleted: quizCompleted,
+          reefHits: reefHits,
+          rescueAnswered: rescueAnswered,
           completed: maxClearedLevel >= LEVELS.length
         }
       }, window.location.origin);
     } catch (_e) {}
+  }
+
+  function shuffleRescueItem(item) {
+    var pairs = item.options.map(function (txt, idx) {
+      return { text: txt, isRight: idx === item.answer };
+    });
+    for (var i = pairs.length - 1; i > 0; i -= 1) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = pairs[i];
+      pairs[i] = pairs[j];
+      pairs[j] = tmp;
+    }
+    var newAns = 0;
+    var opts = pairs.map(function (p, idx) {
+      if (p.isRight) newAns = idx;
+      return p.text;
+    });
+    return {
+      tag: item.tag,
+      prompt: item.prompt,
+      options: opts,
+      answer: newAns,
+      hint: item.hint,
+      reason: item.reason
+    };
+  }
+
+  function triggerReefCrash() {
+    var lv = curLevel();
+    playing = false;
+    lives = 0;
+    reefCrashed = true;
+    reefHits += 1;
+    boostTimer = 0;
+    updateLifeUI();
+    updateControls();
+    tone(185, 0, "sawtooth");
+    tone(138.59, 0.12, "sawtooth");
+
+    setText(kicker, "触礁停船 · 生命 0 / 1（一命模式）");
+    setText(title, "撞上暗红礁石！答对重难点题即可修船重开");
+    setText(detail, "第 " + (levelIndex + 1) + " 关「" + lv.name + "」纸船受损停航。请先答对下方 1 道本课重难点题，即可解锁重新开始！");
+    setText(start, "修船重玩第 " + (levelIndex + 1) + " 关");
+    start.setAttribute("data-next-level", String(levelIndex));
+    start.disabled = true;
+    if (replayBtn) {
+      replayBtn.hidden = true;
+      replayBtn.disabled = true;
+    }
+    overlay.classList.add("reef-crash");
+    overlay.classList.add("quiz-round");
+    stage.classList.add("has-learning-quiz");
+
+    quizMode = "reef_rescue";
+    var raw = RESCUE_BANK[rescueCursor % RESCUE_BANK.length];
+    rescueCursor += 1;
+    questions = [shuffleRescueItem(raw)];
+    questionIndex = 0;
+    learningQuiz.hidden = false;
+    showLearningQuestion();
+    setOverlay(true);
+    reportProgress();
   }
 
   function finishGame() {
@@ -614,6 +800,7 @@
     var isFinal = levelIndex >= LEVELS.length - 1;
     playing = false;
     boostTimer = 0;
+    overlay.classList.remove("reef-crash");
     updateControls();
     setText(timeLabel, "0 秒");
 
@@ -723,6 +910,7 @@
   }
 
   function showLearningQuestions() {
+    quizMode = "post_level";
     questions = makeQuestions();
     questionIndex = 0;
     learningScore = 0;
@@ -740,13 +928,26 @@
     learningAward.hidden = true;
     learningNext.hidden = true;
     learningChoices.hidden = false;
-    setText(learningNumber, "抢灯小问答 " + (questionIndex + 1) + " / " + questions.length);
-    setText(learningTotal, "本局学习积分 " + learningScore + " / " + questions.length);
+    learningFeedback.classList.remove("is-error");
+    if (quizMode === "reef_rescue") {
+      setText(learningNumber, "触礁修船答题 · " + (question.tag || "本课重难点"));
+      setText(learningTotal, "答对即可解锁重玩");
+    } else {
+      setText(learningNumber, "抢灯小问答 " + (questionIndex + 1) + " / " + questions.length);
+      setText(learningTotal, "本局学习积分 " + learningScore + " / " + questions.length);
+    }
     setText(learningPrompt, question.prompt);
     setText(learningFeedback, "");
     learningButtons.forEach(function (button, index) {
-      button.disabled = false;
-      setText(button, question.options[index]);
+      if (!button) return;
+      if (index < question.options.length) {
+        button.hidden = false;
+        button.disabled = false;
+        setText(button, question.options[index]);
+      } else {
+        button.hidden = true;
+        button.disabled = true;
+      }
     });
     learningPrompt.focus();
   }
@@ -755,24 +956,41 @@
     var question = questions[questionIndex];
     if (playing || learningQuiz.hidden || answered || !question) return;
     if (question.answer !== index) {
-      setText(learningFeedback, question.hint);
+      learningFeedback.classList.add("is-error");
+      setText(learningFeedback, "还没答对，请再想想：" + question.hint);
+      learningQuiz.classList.remove("shake-quiz");
+      void learningQuiz.offsetWidth;
+      learningQuiz.classList.add("shake-quiz");
+      tone(220, 0, "triangle");
       return;
     }
     answered = true;
-    learningScore += 1;
+    learningFeedback.classList.remove("is-error");
     learningChoices.hidden = true;
-    learningButtons.forEach(function (button) { button.disabled = true; });
+    learningButtons.forEach(function (button) { if (button) button.disabled = true; });
     learningAward.hidden = false;
-    setText(learningTotal, "本局学习积分 " + learningScore + " / " + questions.length);
     setText(learningFeedback, question.reason);
-    learningNext.hidden = questionIndex + 1 >= questions.length;
-    if (learningNext.hidden) {
-      quizCompleted = true;
+    if (quizMode === "reef_rescue") {
+      rescueAnswered += 1;
+      setText(learningAward, "✓ 重难点答对！纸船已修好，现在可以重新出发！");
+      setText(learningTotal, "修船完成 · 已解锁重开");
+      learningNext.hidden = true;
       start.disabled = false;
-      if (replayBtn) replayBtn.disabled = false;
+      start.focus();
       reportProgress();
+    } else {
+      learningScore += 1;
+      setText(learningAward, "本局学习积分 +1");
+      setText(learningTotal, "本局学习积分 " + learningScore + " / " + questions.length);
+      learningNext.hidden = questionIndex + 1 >= questions.length;
+      if (learningNext.hidden) {
+        quizCompleted = true;
+        start.disabled = false;
+        if (replayBtn) replayBtn.disabled = false;
+        reportProgress();
+      }
+      (learningNext.hidden ? start : learningNext).focus();
     }
-    (learningNext.hidden ? start : learningNext).focus();
     tone(783.99, 0);
     tone(1046.5, 0.075);
   }
@@ -829,6 +1047,10 @@
       tone(196, 0, "sawtooth");
     }
     result = { at: gate.at, lane: lane, points: points, streak: streak, hitRock: blocked, boosted: points === 3 };
+    if (blocked) {
+      triggerReefCrash();
+      return;
+    }
     updateControls();
   }
 
@@ -895,12 +1117,14 @@
     observeDrift(current);
 
     // 判定灯门
-    lv.gates.forEach(function (gate) {
+    for (var gi = 0; gi < lv.gates.length; gi += 1) {
+      var gate = lv.gates[gi];
       if (gate.at > priorTime && gate.at <= elapsed) {
         var fraction = (gate.at - priorTime) / (elapsed - priorTime);
         cross(gate, priorX + (boat.x - priorX) * fraction);
+        if (!playing) return;
       }
-    });
+    }
 
     // 判定金色星灯（+2 盏 & 瞬满稳舵能量）
     if (lv.stars && lv.stars.length) {
@@ -990,11 +1214,15 @@
     var remaining = Math.min(0.25, Math.max(0, (now - timestamp) / 1000));
     timestamp = now;
     if (!document.hidden) {
-      while (remaining > 0.00001 && elapsed < curLevel().duration) {
+      while (remaining > 0.00001 && elapsed < curLevel().duration && playing) {
         var slice = Math.min(remaining, 1 / 60);
         step(slice);
         remaining -= slice;
       }
+    }
+    if (!playing) {
+      draw();
+      return;
     }
     updateReadout();
     draw();
@@ -1416,6 +1644,7 @@
   }
   learningNext.addEventListener("click", nextLearningQuestion);
   learningButtons.forEach(function (button, index) {
+    if (!button) return;
     button.addEventListener("click", function () { answerLearningQuestion(index); });
   });
   left.addEventListener("click", function () { choose(0); });
@@ -1461,6 +1690,7 @@
     });
   }
 
+  updateLifeUI();
   renderLevelStrip();
   updateControls();
   setText(levelLabel, "1 / " + LEVELS.length);

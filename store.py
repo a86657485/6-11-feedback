@@ -444,6 +444,8 @@ class Store:
                 "totalLights": max(int(prev.get("totalLights") or 0), int(progress.get("totalLights") or 0)),
                 "quizScore": max(int(prev.get("quizScore") or 0), int(progress.get("quizScore") or 0)),
                 "quizCompleted": bool(prev.get("quizCompleted")) or bool(progress.get("quizCompleted")),
+                "reefHits": max(int(prev.get("reefHits") or 0), int(progress.get("reefHits") or 0)),
+                "rescueAnswered": max(int(prev.get("rescueAnswered") or 0), int(progress.get("rescueAnswered") or 0)),
                 "completed": completed,
                 "at": now(),
             }

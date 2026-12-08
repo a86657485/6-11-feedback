@@ -6,8 +6,8 @@
   <meta name="color-scheme" content="dark">
   <title>纸船抢灯 · 十关反馈大师赛</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="game.css">
-  <script src="game.js" defer></script>
+  <link rel="stylesheet" href="game.css?v=20261208-1life">
+  <script src="game.js?v=20261208-1life" defer></script>
 </head>
 <body>
   <main class="game-shell">
@@ -23,6 +23,7 @@
       </div>
       <dl class="stats" aria-label="本局进度">
         <div><dt>关卡</dt><dd id="level">1 / 10</dd></div>
+        <div class="stats-life" id="life-box"><dt>生命</dt><dd id="life">♥ 1/1</dd></div>
         <div class="stats-lantern"><dt>亮灯</dt><dd id="score">0 / 7</dd></div>
         <div><dt>灯门</dt><dd id="round">1 / 7</dd></div>
         <div><dt>剩余</dt><dd id="time">26 秒</dd></div>
@@ -35,7 +36,7 @@
         <div class="start-card">
           <p id="overlay-kicker" class="kicker">第 1 / 10 关 · 暮色初航</p>
           <h2 id="overlay-title">选道门，点亮水上的灯</h2>
-          <p id="overlay-copy">宽门亮 1 盏，窄门亮 2 盏，暗红礁石禁行。10 关陆续解锁稳舵技能、移位灯门、江面迷雾、漩涡与金色星灯，还能随时调「反馈挡位」！</p>
+          <p id="overlay-copy">每关只有 1 条命！宽门亮 1 盏、窄门亮 2 盏，暗红礁石撞上立即触礁停船——须答对本课重难点题才能修船重开！</p>
           <div id="level-strip" class="level-strip" aria-label="十关进度与选关"></div>
           <section id="learning-quiz" class="learning-quiz" aria-labelledby="learning-prompt" hidden>
             <div class="learning-header">
@@ -46,6 +47,7 @@
             <div id="learning-answers" class="learning-answers">
               <button id="learning-answer-a" type="button"></button>
               <button id="learning-answer-b" type="button"></button>
+              <button id="learning-answer-c" type="button" hidden></button>
             </div>
             <div id="learning-award" class="learning-award" role="status" hidden>本局学习积分 +1</div>
             <div id="learning-feedback" class="learning-feedback" role="status"></div>
