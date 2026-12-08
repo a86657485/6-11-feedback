@@ -281,6 +281,46 @@ function renderScoreDist(students, denom) {
   bars($("scoresChart"), items);
 }
 
+function renderBoatBoard(data) {
+  var rows = (data && data.rows) || [];
+  var hint = $("boatHint");
+  if (hint) {
+    hint.textContent = rows.length
+      ? "上船 " + (data.participants || rows.length) + " 人 · 通关 " + (data.completed || 0) +
+        " 人 · 最高 " + (data.best_lights || 0) + " 盏；兑换仍关闭。"
+      : "学生提交考核后即可试玩《纸船抢灯》，玩过即上榜；兑换仍关闭。";
+  }
+  if (!rows.length) {
+    $("boatRanking").innerHTML = '<li class="empty">尚无学生提交考核并试玩《纸船抢灯》</li>';
+    return;
+  }
+  $("boatRanking").innerHTML = rows.map(function (row, i) {
+    var medal = ["gold", "silver", "bronze"][i] || "";
+    var total = row.total_levels || 10;
+    var lv = Math.min(row.max_cleared_level || 0, total);
+    var status = lv + "/" + total + " 关" + (row.completed ? " · 已通关" : "");
+    return '<li class="rank-row ' + medal + '">' +
+      '<span class="rank-no">' + (row.rank || i + 1) + "</span>" +
+      '<span class="rank-name">' + esc(row.display_name) + ' <small class="cls-tag">(' +
+        esc(row.class_id) + ")</small></span>" +
+      '<span class="rank-score">' + esc(row.total_lights || 0) + " 盏</span>" +
+      '<span class="rank-score">' + esc(status) + "</span>" +
+      "</li>";
+  }).join("");
+}
+
+function loadBoatBoard() {
+  var cls = $("classSelect") ? $("classSelect").value : "";
+  var q = cls && cls !== "all" ? "&class_id=" + encodeURIComponent(cls) : "";
+  xhrGet("/api/reward/leaderboard?limit=8" + q, function (err, data) {
+    if (err) {
+      $("boatRanking").innerHTML = '<li class="empty">榜单读取失败</li>';
+      return;
+    }
+    renderBoatBoard(data);
+  });
+}
+
 function renderRanking(students) {
   var ranked = students.slice().filter(function (r) { return !r.guest && (r.logged_in || r.first_base); }).map(function (r) {
     var first = scoreOf(r, "first");
@@ -370,6 +410,7 @@ function renderOverview(o, allForClass) {
 
   renderScoreDist(allForClass, denom);
   renderRanking(allForClass);
+  loadBoatBoard();
   renderGoals(o);
   renderMisc(o);
   updateAssessmentUI(o.exam_closed);

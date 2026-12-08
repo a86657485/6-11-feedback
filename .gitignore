@@ -12,3 +12,5 @@ private/roster.json
 private/*.bak
 .DS_Store
 godot/export/web/*.import
+certs/
+logs/

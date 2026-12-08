@@ -374,6 +374,15 @@ class Handler(BaseHTTPRequestHandler):
                         "students": public,
                     },
                 )
+            if path == "/api/reward/leaderboard":
+                class_id = (qs.get("class_id") or qs.get("classId") or [None])[0]
+                if class_id and class_id not in CLASS_COUNTS:
+                    return self.send_json(400, {"error": "unknown class"})
+                try:
+                    limit = int((qs.get("limit") or ["10"])[0])
+                except (TypeError, ValueError):
+                    limit = 10
+                return self.send_json(200, app.store.reward_leaderboard(class_id, limit))
             if path == "/api/teacher" or path == "/api/teacher.json":
                 return self.send_json(200, self._teacher_payload())
             if path == "/api/teacher/overview":

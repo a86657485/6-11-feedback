@@ -112,6 +112,8 @@ class Store:
             if class_id not in CLASS_COUNTS:
                 raise ValueError("unknown class")
             if guest:
+                if not self.test_mode:
+                    raise ValueError("guest login disabled in formal mode")
                 if not display_name or not str(display_name).strip():
                     raise ValueError("guest needs a name")
                 name = str(display_name).strip()[:16]
@@ -426,9 +428,8 @@ class Store:
     def update_reward(self, student_id: str, progress: dict) -> dict:
         with self._lock:
             state = self.load(student_id)
-            summary = summarize_attempts(state.get("attempts") or [], historical_reward=state.get("rewardEligible", False))
-            if not summary["rewardEligible"]:
-                raise ValueError("reward locked")
+            # 2026-12-08 按老师要求：玩过小游戏就上榜，不再要求三站+考核达标才允许上报
+            # （兑换闸门不在此处，仍由 redeem() 一律拒绝）
             prev = state.get("rewardProgress") or {}
             total_levels = max(1, int(progress.get("totalLevels") or prev.get("totalLevels") or 10))
             prev_max = int(prev.get("maxClearedLevel") or 0)
@@ -452,6 +453,71 @@ class Store:
             self._save(student_id, state)
             self._log(student_id, "reward", state["rewardProgress"])
             return self.public_state(student_id)
+
+    def reward_leaderboard(self, class_id: str | None = None, limit: int = 10) -> dict:
+        """纸船闯关榜：通关关数优先、累计灯数次之。只统计真正玩过的学生。
+
+        仅展示，不改动兑换闸门（奖励仍为 PENDING_REVIEW，兑换一律拒绝）。
+        """
+        with self._lock:
+            conn = self._conn()
+            try:
+                rows = conn.execute("SELECT id, body FROM states").fetchall()
+            finally:
+                conn.close()
+            roster = {s["id"]: s for s in self.roster}
+            played: list[dict] = []
+            for row in rows:
+                info = roster.get(row["id"])
+                if info is None:
+                    continue  # 游客与已移出名单的记录不进榜
+                if class_id and info["classId"] != class_id:
+                    continue
+                try:
+                    body = json.loads(row["body"])
+                except (TypeError, ValueError):
+                    continue
+                prog = body.get("rewardProgress") or {}
+                lights = int(prog.get("totalLights") or 0)
+                cleared = int(prog.get("maxClearedLevel") or 0)
+                if lights <= 0 and cleared <= 0:
+                    continue
+                total_levels = max(1, int(prog.get("totalLevels") or 10))
+                played.append(
+                    {
+                        "student_id": info["id"],
+                        "display_name": info["name"],
+                        "class_id": info["classId"],
+                        "total_levels": total_levels,
+                        "total_lights": lights,
+                        "max_cleared_level": min(cleared, total_levels),
+                        "quiz_score": int(prog.get("quizScore") or 0),
+                        "completed": bool(prog.get("completed")) or cleared >= total_levels,
+                        "at": prog.get("at"),
+                    }
+                )
+            # 走得远优先（防在前几关反复刷灯），同关数再比累计灯数与学习积分
+            played.sort(
+                key=lambda r: (
+                    -r["max_cleared_level"],
+                    -r["total_lights"],
+                    -r["quiz_score"],
+                    str(r["at"] or ""),
+                    r["display_name"],
+                )
+            )
+            for i, rec in enumerate(played):
+                rec["rank"] = i + 1
+            limit = max(1, min(int(limit or 10), 50))
+            return {
+                "scope": class_id or "grade",
+                "class_id": class_id,
+                "participants": len(played),
+                "completed": sum(1 for r in played if r["completed"]),
+                "best_lights": max((r["total_lights"] for r in played), default=0),
+                "rows": played[:limit],
+                "at": now(),
+            }
 
     def redeem(self, student_id: str, item_id: str) -> dict:
         return {

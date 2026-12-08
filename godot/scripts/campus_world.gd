@@ -200,6 +200,7 @@ func _process(delta: float) -> void:
 		next_position = current.move_toward(goal, WALK_SPEED * delta)
 		if next_position.distance_squared_to(goal) < 0.01:
 			_walking_to_point = false
+			_arrive_and_open()
 	next_position.x = clampf(next_position.x, 22.0, maxf(22.0, size.x - 22.0))
 	var old_place := _place
 	_place = _floor_point((next_position - _picture.position) / _picture.size)
@@ -227,10 +228,8 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if is_visible_in_tree() and event is InputEventKey and event.pressed and not event.echo:
-		if (event.physical_keycode == KEY_E or event.keycode == KEY_E) and not _nearby_id.is_empty():
-			get_viewport().set_input_as_handled()
-			_interact_with_nearby()
+	# 只用鼠标：不再支持按 E 进入站点。
+	pass
 
 
 func _key_down(letter: Key, arrow: Key) -> bool:
@@ -259,7 +258,7 @@ func _update_nearby() -> void:
 	if nearby.is_empty():
 		return
 	if nearby != last:
-		_interact.text = "进入%s  [E]" % _entry(nearby)["title"]
+		_interact.text = "进入%s" % _entry(nearby)["title"]
 		_interact.size = Vector2(176, 44)
 	var stop_at := _screen_point(_entry(nearby)["anchor"])
 	var x_shift := 62.0 if nearby == "station1" else 0.0
@@ -273,6 +272,17 @@ func _interact_with_nearby() -> void:
 		return
 	_walking_to_point = false
 	interact_requested.emit(_nearby_id)
+
+
+## 点站点卡片走过去后，自动打开该站对话（纯鼠标，不需要按 E）
+func _arrive_and_open() -> void:
+	if _travel_id.is_empty():
+		return
+	var id := _travel_id
+	_travel_id = ""
+	_nearby_id = id
+	_interact.hide()
+	interact_requested.emit(id)
 
 
 func _update_sprite() -> void:
