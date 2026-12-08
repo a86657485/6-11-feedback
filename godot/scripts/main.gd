@@ -750,21 +750,23 @@ func _show_login() -> void:
 	)
 	btn_row.add_child(go)
 	UI.emphasize(go)
-	var guest := Button.new()
-	guest.text = "名单外姓名（测试）"
-	guest.custom_minimum_size = Vector2(200, 40)
-	guest.pressed.connect(func():
-		guest.disabled = true
-		ClassroomBridge.login(selected_class, "", "测试生", true)
-		var ok: bool = await ClassroomBridge.state_sync_finished
-		if is_instance_valid(guest):
-			guest.disabled = false
-		if not ok or screen != "login":
-			return
-		_reset_session_local()
-		_show_intro()
-	)
-	btn_row.add_child(guest)
+	# 正式课堂不开放名单外入口；仅测试模式保留，避免学生绕过名单
+	if bool(GameState.config.get("testMode", false)):
+		var guest := Button.new()
+		guest.text = "名单外姓名（测试）"
+		guest.custom_minimum_size = Vector2(200, 40)
+		guest.pressed.connect(func():
+			guest.disabled = true
+			ClassroomBridge.login(selected_class, "", "测试生", true)
+			var ok: bool = await ClassroomBridge.state_sync_finished
+			if is_instance_valid(guest):
+				guest.disabled = false
+			if not ok or screen != "login":
+				return
+			_reset_session_local()
+			_show_intro()
+		)
+		btn_row.add_child(guest)
 	if bool(GameState.config.get("testMode", false)):
 		box.add_child(_panel_label("本机测试 · 虚构名册", 14))
 	_set_focus(go)
@@ -999,7 +1001,7 @@ func _show_map() -> void:
 	var task := _panel_label(_map_branch_tip(), 20)
 	task.add_theme_color_override("font_color", UI.WHITE)
 	column.add_child(task)
-	var controls := _panel_label("点地面或按方向键移动，走近后即可交谈。", 14)
+	var controls := _panel_label("点站点名字，走过去就会开始对话；点地面可自由走动。", 14)
 	controls.add_theme_color_override("font_color", Color("d7e2ce"))
 	column.add_child(controls)
 
