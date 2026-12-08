@@ -295,8 +295,17 @@ class HttpTests(unittest.TestCase):
             self.assertNotIn("showModal", html)
             self.assertNotIn("inset:", html)
             self.assertNotIn("/teacher", html)
+            self.assertIn('id="vidIntro1" muted', html)
+            self.assertIn('class="clue-card" data-clue="0" role="button" tabindex="0"', html)
             for tag in ("G1", "G2", "G3", "K1", "K2", "D1", "D2"):
                 self.assertNotIn(tag, html)
+
+        # Verify reward-boat CSS has zero 8-digit hex colors and zero inset:
+        root = Path(__file__).resolve().parents[1]
+        boat_css = (root / "static" / "reward-boat" / "game.css").read_text(encoding="utf-8")
+        import re as _re
+        self.assertIsNone(_re.search(r"#[0-9a-fA-F]{8}\b", boat_css))
+        self.assertNotIn("inset:", boat_css)
 
         req_vid = urllib.request.Request(
             self._url("/intro/assets/intro_alarm_mom.mp4"),
@@ -354,6 +363,23 @@ class HttpTests(unittest.TestCase):
         self._req("POST", "/api/teacher/exam-close", {"classId": "602", "closed": False})
         _, reopened = self._req("GET", "/api/state", token=token)
         self.assertTrue(reopened["examUnlocked"])
+        self.assertFalse(reopened["examClosedByTeacher"])
+
+        # Closing AFTER a student already unlocked exam MUST block /api/exam and /api/exam/submit
+        import urllib.error
+        self._req("POST", "/api/teacher/exam-close", {"classId": "602", "closed": True})
+        _, closed_after = self._req("GET", "/api/state", token=token)
+        self.assertTrue(closed_after["examClosedByTeacher"])
+        self.assertFalse(closed_after["examUnlocked"])
+        with self.assertRaises(urllib.error.HTTPError) as ctx_get:
+            self._req("GET", "/api/exam?challenge=0", token=token)
+        self.assertEqual(ctx_get.exception.code, 403)
+        with self.assertRaises(urllib.error.HTTPError) as ctx_post:
+            self._req("POST", "/api/exam/submit", {"responses": {}, "completed": True}, token=token)
+        self.assertEqual(ctx_post.exception.code, 400)
+        self._req("POST", "/api/teacher/exam-close", {"classId": "602", "closed": False})
+        code_ok, _ = self._req("GET", "/api/exam?challenge=0", token=token)
+        self.assertEqual(code_ok, 200)
 
     def test_concurrent_teacher_overview_and_logins(self):
         from concurrent.futures import ThreadPoolExecutor

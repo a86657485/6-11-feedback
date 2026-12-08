@@ -65,8 +65,19 @@
       event.preventDefault();
       closePreview();
     }
+    function onBoatMessage(event) {
+      if (event.origin !== global.location.origin) return;
+      var msg = event.data;
+      if (!msg || msg.type !== "g6l11:reward_progress" || !msg.progress) return;
+      api.rewardEvent(msg.progress).then(function (state) {
+        emit("app:state", state);
+      }).catch(function (err) {
+        console.warn("[G6L11Classroom] rewardEvent skipped:", err && err.message ? err.message : err);
+      });
+    }
     function closePreview() {
       doc.removeEventListener("keydown", onEsc);
+      global.removeEventListener("message", onBoatMessage);
       if (!container.parentNode) return;
       if (useDialog && container.open) container.close();
       container.parentNode.removeChild(container);
@@ -75,6 +86,7 @@
     }
     closeButton.addEventListener("click", closePreview);
     doc.addEventListener("keydown", onEsc);
+    global.addEventListener("message", onBoatMessage);
     frame.addEventListener("load", function () {
       if (!frame.contentDocument) return;
       frame.contentDocument.addEventListener("keydown", onEsc);

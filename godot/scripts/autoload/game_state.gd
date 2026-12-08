@@ -10,6 +10,7 @@ var display_name: String = ""
 var guest: bool = false
 var intro_seen: bool = false
 var exam_unlocked: bool = false
+var exam_closed_by_teacher: bool = false
 var reward_eligible: bool = false
 var knowledge_passed: bool = false
 var hint_remaining: int = 5
@@ -31,6 +32,7 @@ func reset_local() -> void:
 	guest = false
 	intro_seen = false
 	exam_unlocked = false
+	exam_closed_by_teacher = false
 	reward_eligible = false
 	knowledge_passed = false
 	hint_remaining = 5
@@ -61,7 +63,8 @@ func apply_server(payload: Dictionary) -> void:
 		class_id = str(state.get("classId", class_id))
 		display_name = str(state.get("displayName", display_name))
 	intro_seen = bool(state.get("introSeen", intro_seen))
-	exam_unlocked = bool(state.get("examUnlocked", exam_unlocked))
+	exam_closed_by_teacher = bool(state.get("examClosedByTeacher", exam_closed_by_teacher))
+	exam_unlocked = bool(state.get("examUnlocked", exam_unlocked)) and (not exam_closed_by_teacher)
 	reward_eligible = bool(state.get("rewardEligible", reward_eligible))
 	knowledge_passed = bool(state.get("knowledgePassed", knowledge_passed))
 	hint_remaining = int(state.get("hintRemaining", hint_remaining))

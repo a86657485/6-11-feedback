@@ -141,11 +141,19 @@ func _ready() -> void:
 	s_lbl.add_theme_font_size_override("font_size", 14)
 	s_lbl.add_theme_color_override("font_color", INK)
 	slider_row.add_child(s_lbl)
+	var btn_minus := Button.new()
+	btn_minus.text = "-5℃"
+	btn_minus.custom_minimum_size = Vector2(54, 30)
+	btn_minus.pressed.connect(func():
+		_temp_slider.value = maxf(_temp_slider.min_value, _temp_slider.value - 5.0)
+	)
+	slider_row.add_child(btn_minus)
 	_temp_slider = HSlider.new()
 	_temp_slider.min_value = 45
 	_temp_slider.max_value = 75
 	_temp_slider.step = 5
 	_temp_slider.value = target_temp
+	_temp_slider.custom_minimum_size.y = 28
 	_temp_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_temp_slider.value_changed.connect(func(v: float):
 		target_temp = int(v)
@@ -158,6 +166,13 @@ func _ready() -> void:
 		_canvas.queue_redraw()
 	)
 	slider_row.add_child(_temp_slider)
+	var btn_plus := Button.new()
+	btn_plus.text = "+5℃"
+	btn_plus.custom_minimum_size = Vector2(54, 30)
+	btn_plus.pressed.connect(func():
+		_temp_slider.value = minf(_temp_slider.max_value, _temp_slider.value + 5.0)
+	)
+	slider_row.add_child(btn_plus)
 	_temp_val_lab = Label.new()
 	_temp_val_lab.text = "%d ℃" % target_temp
 	_temp_val_lab.custom_minimum_size = Vector2(54, 0)

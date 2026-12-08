@@ -972,11 +972,12 @@ func _show_map() -> void:
 			verified += 1
 		elif next_id.is_empty() and unlocked:
 			next_id = id
+	var exam_status := "暂停开放" if GameState.exam_closed_by_teacher else ("可前往" if GameState.exam_unlocked else "待解锁")
 	entries.append({
-		"id": "exam", "title": "考核席", "status": "可前往" if GameState.exam_unlocked else "待解锁",
-		"unlocked": GameState.exam_unlocked, "anchor": Vector2(0.72, 0.91),
+		"id": "exam", "title": "考核席", "status": exam_status,
+		"unlocked": GameState.exam_unlocked and not GameState.exam_closed_by_teacher, "anchor": Vector2(0.72, 0.91),
 	})
-	if GameState.exam_unlocked and next_id.is_empty() and not can_play_boat:
+	if GameState.exam_unlocked and not GameState.exam_closed_by_teacher and next_id.is_empty() and not can_play_boat:
 		next_id = "exam"
 	var world := CampusWorld.new()
 	world.configure(entries, next_id, campus_arrival)
@@ -987,7 +988,7 @@ func _show_map() -> void:
 	quest.add_theme_stylebox_override("panel", UI.box(UI.FOREST, Color("517668"), 13, Vector2(18, 10)))
 	quest.offset_left = 22
 	quest.offset_top = 16
-	quest.offset_right = 472
+	quest.offset_right = 510
 	stage.add_child(quest)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
@@ -1039,6 +1040,9 @@ func _open_boat_preview() -> void:
 func _visit_location(id: String) -> void:
 	campus_arrival = id
 	if id == "exam":
+		if GameState.exam_closed_by_teacher:
+			_toast("老师已暂时关闭本班考核，请等待老师重新开放。")
+			return
 		if not GameState.exam_unlocked:
 			_toast("三处核验后，考核席才会开放。")
 			return
@@ -1072,6 +1076,8 @@ func _map_branch_tip() -> String:
 		return "到值日室找小安，分清人看效果还是机器自检。"
 	if not GameState.station_verified("station3"):
 		return "去热餐台，动手给微波炉画出反馈流程图。"
+	if GameState.exam_closed_by_teacher:
+		return "三站已完成！老师暂未开放考核，请稍候。"
 	return "三站全部通关！去考核席试试独立挑战吧！"
 
 
@@ -1863,7 +1869,27 @@ func _show_s2_inspection(box: VBoxContainer) -> void:
 
 func _show_s2_observer(box: VBoxContainer, opts: Dictionary) -> void:
 	box.add_child(_panel_label("谁发现效果不对？", 25))
-	var advance := _station_primary(box, "试着让机器自己看", func():
+	var advance: Button
+	advance = _station_primary(box, "试着让机器自己看", func():
+		var errs: PackedStringArray = []
+		if s2_q1 != "check_clothes":
+			errs.append("· 第 1 题：回想洗衣机停了以后，袖口上的泥点是谁检查衣服才发现的？")
+		if s2_q2 != "probe_food":
+			errs.append("· 第 2 题：微波炉计时结束响铃后，中心只有 52℃ 是谁用温度计测出来的？")
+		if s2_q3 != "need_human":
+			errs.append("· 第 3 题：这两台普通设备自己知道洗净、热透了吗？都要靠谁获取反馈？")
+		if not errs.is_empty():
+			GameState.misses["station2"] = int(GameState.misses.get("station2", 0)) + 1
+			FX.guide_error(
+				self,
+				advance,
+				"判断还有偏差，先回看两条线索！",
+				"\n".join(errs),
+				"请把上面有误的选项改对后再点「试着让机器自己看」。"
+			)
+			return
+		FX.play_chime_ok(self)
+		_toast("✓ 判断准确！这两台设备都要靠人看效果，现在去给机器装上「眼睛」！")
 		s2_step = 2
 		_show_s2()
 	, false)
@@ -3161,7 +3187,7 @@ func _attach_exam_diagram(box: VBoxContainer, q: Dictionary) -> void:
 	var fallback_cap := ""
 	match ref:
 		"S3-01":
-			path = "res://assets/locked/S3-01.png"
+			path = "res://assets/placeholders/S3-01-labeled.png"
 			fallback_cap = "无反馈微波炉工作过程图（反例）"
 		"S3-02":
 			path = "res://assets/placeholders/S3-02.png"

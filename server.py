@@ -429,6 +429,8 @@ class Handler(BaseHTTPRequestHandler):
                 import bank
                 sid = app.store.auth(self._token())
                 state = app.store.public_state(sid)
+                if state.get("examClosedByTeacher"):
+                    return self.send_json(403, {"error": "老师已暂停本班考核，请等待重新开放。"})
                 if not state["examUnlocked"]:
                     return self.send_json(403, {"error": "exam locked"})
                 include = (qs.get("challenge") or ["0"])[0] in {"1", "true", "yes"}

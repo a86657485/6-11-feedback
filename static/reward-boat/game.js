@@ -44,19 +44,19 @@
       target: 7,
       wide: 0.28,
       narrow: 0.175,
-      steerGain: 3.6,
-      maxSteer: 1.65,
-      response: 7.5,
+      steerGain: 3.8,
+      maxSteer: 1.80,
+      response: 7.6,
       lookAhead: 9.8,
-      surge: 0.28,
+      surge: 0.18,
       gates: [
-        { at: 4.6, narrow: 1, current: 0.55 },
-        { at: 9.2, narrow: 0, current: 0.88 },
-        { at: 13.8, narrow: 1, current: -0.92 },
-        { at: 18.4, narrow: 0, current: 0.98 },
-        { at: 23.0, narrow: 1, current: -0.96 },
-        { at: 27.6, narrow: 0, current: 1.04 },
-        { at: 32.0, narrow: 1, current: -1.05 }
+        { at: 4.6, narrow: 1, current: 0.65 },
+        { at: 9.2, narrow: 0, current: 0.90 },
+        { at: 13.8, narrow: 1, current: -0.95 },
+        { at: 18.4, narrow: 0, current: 1.00 },
+        { at: 23.0, narrow: 1, current: -0.98 },
+        { at: 27.6, narrow: 0, current: 1.05 },
+        { at: 32.0, narrow: 1, current: -1.06 }
       ]
     },
     {
@@ -66,21 +66,21 @@
       duration: 33,
       target: 9,
       wide: 0.25,
-      narrow: 0.165,
-      steerGain: 3.4,
-      maxSteer: 1.75,
-      response: 6.8,
+      narrow: 0.168,
+      steerGain: 3.8,
+      maxSteer: 1.95,
+      response: 7.4,
       lookAhead: 8.6,
-      surge: 0.38,
+      surge: 0.20,
       gates: [
-        { at: 4.2, narrow: 0, current: 1.18 },
-        { at: 8.0, narrow: 1, current: -1.28 },
-        { at: 11.8, narrow: 0, current: 1.36 },
-        { at: 15.6, narrow: 1, current: -1.42 },
-        { at: 19.4, narrow: 1, current: 1.44 },
-        { at: 23.2, narrow: 0, current: -1.50 },
-        { at: 27.0, narrow: 1, current: 1.54 },
-        { at: 30.8, narrow: 0, current: -1.55 }
+        { at: 4.2, narrow: 0, current: 1.15 },
+        { at: 8.0, narrow: 1, current: -1.22 },
+        { at: 11.8, narrow: 0, current: 1.28 },
+        { at: 15.6, narrow: 1, current: -1.32 },
+        { at: 19.4, narrow: 1, current: 1.34 },
+        { at: 23.2, narrow: 0, current: -1.38 },
+        { at: 27.0, narrow: 1, current: 1.40 },
+        { at: 30.8, narrow: 0, current: -1.42 }
       ]
     },
     {
@@ -89,23 +89,23 @@
       lanes: [-0.58, 0.0, 0.58],
       duration: 35,
       target: 11,
-      wide: 0.23,
-      narrow: 0.155,
-      steerGain: 3.5,
-      maxSteer: 1.85,
-      response: 7.0,
+      wide: 0.235,
+      narrow: 0.165,
+      steerGain: 4.0,
+      maxSteer: 2.15,
+      response: 7.6,
       lookAhead: 8.4,
-      surge: 0.44,
+      surge: 0.21,
       gates: [
-        { at: 4.2, narrow: 1, blocked: [0], current: 0.96 },
-        { at: 7.8, narrow: 2, blocked: [1], current: -1.16 },
-        { at: 11.4, narrow: 0, blocked: [2], current: 1.30 },
-        { at: 15.0, narrow: 1, blocked: [2], current: -1.38 },
-        { at: 18.6, narrow: 2, blocked: [0], current: 1.44 },
-        { at: 22.2, narrow: 0, blocked: [1], current: -1.48 },
-        { at: 25.8, narrow: 1, blocked: [0], current: 1.52 },
-        { at: 29.4, narrow: 2, blocked: [1], current: -1.56 },
-        { at: 33.0, narrow: 0, blocked: [2], current: 1.60 }
+        { at: 4.2, narrow: 1, blocked: [0], current: 1.05 },
+        { at: 7.8, narrow: 2, blocked: [1], current: -1.18 },
+        { at: 11.4, narrow: 0, blocked: [2], current: 1.28 },
+        { at: 15.0, narrow: 1, blocked: [2], current: -1.34 },
+        { at: 18.6, narrow: 2, blocked: [0], current: 1.38 },
+        { at: 22.2, narrow: 0, blocked: [1], current: -1.40 },
+        { at: 25.8, narrow: 1, blocked: [0], current: 1.44 },
+        { at: 29.4, narrow: 2, blocked: [1], current: -1.46 },
+        { at: 33.0, narrow: 0, blocked: [2], current: 1.48 }
       ]
     },
     {
@@ -114,24 +114,24 @@
       lanes: [-0.60, 0.0, 0.60],
       duration: 34,
       target: 13,
-      wide: 0.21,
-      narrow: 0.148,
-      steerGain: 3.3,
-      maxSteer: 1.92,
-      response: 6.5,
+      wide: 0.22,
+      narrow: 0.162,
+      steerGain: 4.2,
+      maxSteer: 2.35,
+      response: 7.8,
       lookAhead: 7.6,
-      surge: 0.52,
+      surge: 0.22,
       gates: [
-        { at: 3.8, narrow: 2, blocked: [0], current: -1.42 },
-        { at: 7.0, narrow: 0, blocked: [1], current: 1.56 },
-        { at: 10.2, narrow: 1, blocked: [2], current: -1.64 },
-        { at: 13.4, narrow: 2, blocked: [1], current: 1.70 },
-        { at: 16.6, narrow: 0, blocked: [2], current: -1.74 },
-        { at: 19.8, narrow: 1, blocked: [0], current: 1.78 },
-        { at: 23.0, narrow: 2, blocked: [0], current: -1.82 },
-        { at: 26.2, narrow: 0, blocked: [1], current: 1.84 },
-        { at: 29.4, narrow: 1, blocked: [2], current: -1.86 },
-        { at: 32.5, narrow: 2, blocked: [1], current: 1.88 }
+        { at: 3.8, narrow: 2, blocked: [0], current: -1.25 },
+        { at: 7.0, narrow: 0, blocked: [1], current: 1.35 },
+        { at: 10.2, narrow: 1, blocked: [2], current: -1.40 },
+        { at: 13.4, narrow: 2, blocked: [1], current: 1.44 },
+        { at: 16.6, narrow: 0, blocked: [2], current: -1.46 },
+        { at: 19.8, narrow: 1, blocked: [0], current: 1.48 },
+        { at: 23.0, narrow: 2, blocked: [0], current: -1.50 },
+        { at: 26.2, narrow: 0, blocked: [1], current: 1.52 },
+        { at: 29.4, narrow: 1, blocked: [2], current: -1.54 },
+        { at: 32.5, narrow: 2, blocked: [1], current: 1.56 }
       ]
     },
     {
@@ -140,30 +140,31 @@
       lanes: [-0.60, 0.0, 0.60],
       duration: 35,
       target: 15,
-      wide: 0.20,
-      narrow: 0.142,
-      steerGain: 3.35,
-      maxSteer: 2.02,
-      response: 6.6,
+      wide: 0.215,
+      narrow: 0.160,
+      steerGain: 4.5,
+      maxSteer: 2.60,
+      response: 8.0,
       lookAhead: 7.1,
-      surge: 0.60,
+      surge: 0.22,
       gates: [
-        { at: 3.6, narrow: 1, blocked: [0], current: 1.58 },
-        { at: 6.5, narrow: 2, blocked: [0, 1], current: -1.72 },
-        { at: 9.4, narrow: 0, blocked: [1], current: 1.82 },
-        { at: 12.3, narrow: 1, blocked: [0, 2], current: -1.88 },
-        { at: 15.2, narrow: 2, blocked: [1], current: 1.94 },
-        { at: 18.1, narrow: 0, blocked: [1, 2], current: -1.98 },
-        { at: 21.0, narrow: 1, blocked: [2], current: 2.02 },
-        { at: 23.9, narrow: 2, blocked: [0, 1], current: -2.06 },
-        { at: 26.8, narrow: 0, blocked: [1], current: 2.10 },
-        { at: 29.7, narrow: 1, blocked: [0, 2], current: -2.12 },
-        { at: 32.8, narrow: 2, blocked: [0, 1], current: 2.15 }
+        { at: 3.6, narrow: 1, blocked: [0], current: 1.30 },
+        { at: 6.6, narrow: 2, blocked: [0, 1], current: -1.36 },
+        { at: 9.6, narrow: 0, blocked: [1], current: 1.42 },
+        { at: 12.6, narrow: 1, blocked: [0, 2], current: -1.46 },
+        { at: 15.6, narrow: 2, blocked: [1], current: 1.50 },
+        { at: 18.6, narrow: 0, blocked: [1, 2], current: -1.52 },
+        { at: 21.6, narrow: 1, blocked: [2], current: 1.54 },
+        { at: 24.6, narrow: 2, blocked: [0, 1], current: -1.56 },
+        { at: 27.6, narrow: 0, blocked: [1], current: 1.58 },
+        { at: 30.6, narrow: 1, blocked: [0, 2], current: -1.60 },
+        { at: 33.4, narrow: 2, blocked: [0, 1], current: 1.62 }
       ]
     }
   ];
 
   var levelIndex = 0;
+  var maxClearedLevel = 0;
   var playing = false;
   var elapsed = 0;
   var timestamp = null;
@@ -297,6 +298,25 @@
     window.requestAnimationFrame(frame);
   }
 
+  function reportProgress() {
+    if (!window.parent || window.parent === window) return;
+    try {
+      window.parent.postMessage({
+        type: "g6l11:reward_progress",
+        progress: {
+          level: levelIndex + 1,
+          maxClearedLevel: maxClearedLevel,
+          gate: crossed,
+          score: score,
+          totalLights: totalLights,
+          quizScore: learningScore,
+          quizCompleted: quizCompleted,
+          completed: maxClearedLevel >= LEVELS.length
+        }
+      }, window.location.origin);
+    } catch (_e) {}
+  }
+
   function finishGame() {
     var lv = curLevel();
     var cleared = score >= lv.target;
@@ -306,6 +326,7 @@
     setText(timeLabel, "0 秒");
 
     if (cleared) {
+      if (levelIndex + 1 > maxClearedLevel) maxClearedLevel = levelIndex + 1;
       totalLights += score;
       tone(523.25, 0);
       tone(659.25, 0.09);
@@ -333,10 +354,13 @@
       start.setAttribute("data-next-level", String(levelIndex));
       if (replayBtn) replayBtn.hidden = true;
     }
+    reportProgress();
     setOverlay(true);
     if (!quizCompleted) {
       showLearningQuestions();
     } else {
+      start.disabled = false;
+      if (replayBtn) replayBtn.disabled = false;
       start.focus();
     }
   }
@@ -404,6 +428,8 @@
     questionIndex = 0;
     learningScore = 0;
     learningQuiz.hidden = false;
+    start.disabled = true;
+    if (replayBtn) replayBtn.disabled = true;
     overlay.classList.add("quiz-round");
     stage.classList.add("has-learning-quiz");
     showLearningQuestion();
@@ -441,7 +467,12 @@
     setText(learningTotal, "本局学习积分 " + learningScore + " / " + questions.length);
     setText(learningFeedback, question.reason);
     learningNext.hidden = questionIndex + 1 >= questions.length;
-    if (learningNext.hidden) quizCompleted = true;
+    if (learningNext.hidden) {
+      quizCompleted = true;
+      start.disabled = false;
+      if (replayBtn) replayBtn.disabled = false;
+      reportProgress();
+    }
     (learningNext.hidden ? start : learningNext).focus();
     tone(783.99, 0);
     tone(1046.5, 0.075);
@@ -507,9 +538,9 @@
 
   function waterPush(time) {
     var lv = curLevel();
-    var push = Math.sin(time * (1.25 + levelIndex * 0.25)) * (lv.surge || 0.28);
+    var push = Math.sin(time * (1.25 + levelIndex * 0.25)) * (lv.surge || 0.20);
     lv.gates.forEach(function (gate) {
-      var p = (time - gate.at + 2.5) / 3.2;
+      var p = (time - gate.at + 2.40) / 1.95;
       if (p > 0 && p < 1) push += gate.current * Math.sin(Math.PI * p);
     });
     return push;

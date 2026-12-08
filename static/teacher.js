@@ -655,6 +655,7 @@ function findStudentMap() {
 
 function openResetModal(list) {
   if (!list || !list.length) return;
+  state.resetReturnFocus = document.activeElement || null;
   state.pendingResetList = list;
   $("resetModalList").innerHTML = list.map(function (r) {
     return '<span class="modal-stu-pill">' + esc(r.display_name || r.student_id) + " (" + esc(r.student_id) + ")</span>";
@@ -662,11 +663,17 @@ function openResetModal(list) {
   $("resetConfirmBtn").disabled = false;
   $("resetConfirmBtn").textContent = "确认清空 " + list.length + " 名学生记录";
   $("resetModal").hidden = false;
+  if ($("resetCancelBtn")) $("resetCancelBtn").focus();
 }
 
 function closeResetModal() {
   $("resetModal").hidden = true;
   state.pendingResetList = [];
+  var back = state.resetReturnFocus;
+  state.resetReturnFocus = null;
+  if (back && typeof back.focus === "function" && document.body.contains(back)) {
+    try { back.focus(); } catch (_e) {}
+  }
 }
 
 function executeReset() {
@@ -874,6 +881,12 @@ function bind() {
   $("resetModal").onclick = function (ev) {
     if (ev.target === $("resetModal")) closeResetModal();
   };
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "Escape" && $("resetModal") && !$("resetModal").hidden) {
+      ev.preventDefault();
+      closeResetModal();
+    }
+  });
 
   $("pageSizeSelect").onchange = function () {
     state.pageSize = parseInt($("pageSizeSelect").value, 10) || 40;

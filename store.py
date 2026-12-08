@@ -235,6 +235,9 @@ class Store:
         class_id = (identity or {}).get("classId") or (
             student_id.split("-")[1] if student_id.startswith("guest-") else None
         )
+        closed_set = self._exam_closed_set()
+        effective_closed = bool(state.get("examClosedByTeacher")) or (bool(class_id) and class_id in closed_set)
+        effective_unlocked = bool(state.get("examUnlocked")) and not effective_closed
         return {
             "studentId": student_id,
             "classId": class_id,
@@ -249,8 +252,8 @@ class Store:
                 }
                 for sid, s in state["stations"].items()
             },
-            "examUnlocked": state["examUnlocked"],
-            "examClosedByTeacher": state["examClosedByTeacher"],
+            "examUnlocked": effective_unlocked,
+            "examClosedByTeacher": effective_closed,
             "hintUsed": state["hintUsed"],
             "hintRemaining": state["hintRemaining"],
             "stars": state["stars"],
@@ -363,10 +366,17 @@ class Store:
         import bank
         with self._lock:
             state = self.load(student_id)
+            identity = self.find_student(student_id)
+            class_id = (identity or {}).get("classId") or (
+                student_id.split("-")[1] if student_id.startswith("guest-") else None
+            )
+            effective_closed = bool(state.get("examClosedByTeacher")) or (
+                bool(class_id) and class_id in self._exam_closed_set()
+            )
+            if effective_closed:
+                raise ValueError("exam closed")
             if not state["examUnlocked"]:
                 raise ValueError("exam locked")
-            if state["examClosedByTeacher"]:
-                raise ValueError("exam closed")
             graded = bank.grade_paper(responses)
             paper = {
                 "completed": completed,
@@ -419,11 +429,19 @@ class Store:
             summary = summarize_attempts(state.get("attempts") or [], historical_reward=state.get("rewardEligible", False))
             if not summary["rewardEligible"]:
                 raise ValueError("reward locked")
-            # 奖励壳未对齐：只记录意愿，不开放未对齐玩法
+            prev = state.get("rewardProgress") or {}
+            prev_max = int(prev.get("maxClearedLevel") or 0)
+            cur_max = max(prev_max, int(progress.get("maxClearedLevel") or 0))
+            completed = bool(prev.get("completed")) or bool(progress.get("completed")) or (cur_max >= 5)
             state["rewardProgress"] = {
+                "level": int(progress.get("level") or prev.get("level") or 1),
+                "maxClearedLevel": cur_max,
                 "gate": int(progress.get("gate") or 0),
-                "completed": False,
-                "pendingAlignment": True,
+                "score": int(progress.get("score") or 0),
+                "totalLights": max(int(prev.get("totalLights") or 0), int(progress.get("totalLights") or 0)),
+                "quizScore": max(int(prev.get("quizScore") or 0), int(progress.get("quizScore") or 0)),
+                "quizCompleted": bool(prev.get("quizCompleted")) or bool(progress.get("quizCompleted")),
+                "completed": completed,
                 "at": now(),
             }
             self._save(student_id, state)
@@ -483,7 +501,9 @@ class Store:
                 for sid in target_ids:
                     state = existing.get(sid) or default_state()
                     state["examClosedByTeacher"] = closed
-                    if not closed and all(
+                    if closed:
+                        state["examUnlocked"] = False
+                    elif all(
                         state["stations"][s]["passed"] and state["stations"][s]["verified"]
                         for s in STATION_ORDER
                     ):

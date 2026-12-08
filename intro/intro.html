@@ -866,6 +866,27 @@
     .poster-body p { font-size: 13.5px; }
     .guess-title { font-size: 15px; }
   }
+
+  /* 390px 窄屏/移动设备适配：防止顶栏与卡片横向裁切 */
+  @media (max-width: 680px) {
+    html, body { overflow-x: hidden; overflow-y: auto; height: auto; min-height: 100%; }
+    .shell { height: auto; min-height: 100vh; padding: 8px 10px 12px; max-width: 100%; overflow-x: hidden; }
+    .topbar { flex-wrap: wrap; justify-content: flex-start; padding: 6px 8px; gap: 6px; max-width: 100%; }
+    .brand { flex: 1 1 100%; font-size: 13px; flex-wrap: wrap; white-space: normal; }
+    .progress-dots { flex: 1 1 100%; flex-wrap: wrap; gap: 4px; max-width: 100%; }
+    .pdot { padding: 3px 7px; font-size: 11px; }
+    .top-actions { flex: 1 1 100%; justify-content: flex-end; gap: 6px; }
+    .top-actions .btn-ghost { padding: 4px 8px; font-size: 11.5px; }
+    .stage { overflow: visible; }
+    .slide { padding: 10px 12px; }
+    .big-question { font-size: 18px; }
+    .slide-body, .game-grid, .guess-grid, .preview-grid { flex-direction: column; }
+    .mini-reel { flex-direction: column; align-items: stretch; }
+    .slide-foot { flex-wrap: wrap; gap: 8px; }
+    .clock-digits { font-size: 44px; }
+    .reveal-title { font-size: 32px; }
+    .reveal-q { font-size: 15px; }
+  }
 </style>
 </head>
 <body>
@@ -903,19 +924,19 @@
         <div class="slide-body">
           <div class="theater-col">
             <div class="video-box">
-              <video id="vidIntro1" preload="metadata" poster="./assets/scene_alarm.jpg" playsinline>
+              <video id="vidIntro1" muted preload="metadata" poster="./assets/scene_alarm.jpg" playsinline>
                 <source src="./assets/intro_alarm_mom.mp4" type="video/mp4">
               </video>
               <div class="play-cover" id="coverIntro1" role="button" tabindex="0" aria-label="点击播放闹钟与妈妈对比短片">
                 <div class="play-circle">▶</div>
-                <div class="play-hint">点击播放短片（默认不自动播 · 随时可暂停）</div>
+                <div class="play-hint">点击播放短片（默认静音不自动播 · 随时可暂停）</div>
               </div>
             </div>
             <div class="subtitle-bar" id="subIntro1">点击画面播放：看看闹钟和妈妈叫起床有什么不一样？</div>
             <div class="vid-controls">
               <button type="button" class="btn-ghost" id="btnPlay1">▶ 播放</button>
               <button type="button" class="btn-ghost" id="btnReplay1">重播</button>
-              <button type="button" class="btn-ghost" id="btnMute1">🔊 有声</button>
+              <button type="button" class="btn-ghost" id="btnMute1">🔇 静音</button>
               <div class="vid-prog" id="progBox1" title="点击跳转进度"><div class="vid-prog-fill" id="progFill1"></div></div>
               <span class="vid-time" id="time1">00:00 / 00:08</span>
             </div>
@@ -925,17 +946,17 @@
             <div class="clue-header">
               <strong>现场观察线索</strong>：点击下方卡片，一步步对比闹钟与妈妈的做法！
             </div>
-            <div class="clue-card" data-clue="0">
+            <div class="clue-card" data-clue="0" role="button" tabindex="0" aria-pressed="false">
               <div class="clue-tag">线索 1 · 闹钟的做法</div>
               <h2 class="clue-title">到点就响，响完不管</h2>
               <p class="clue-desc">闹钟只管按时间叮铃铃，根本看不见小智还蒙着被子呼呼大睡。</p>
             </div>
-            <div class="clue-card" data-clue="1">
+            <div class="clue-card" data-clue="1" role="button" tabindex="0" aria-pressed="false">
               <div class="clue-tag">线索 2 · 妈妈先“看”</div>
               <h2 class="clue-title">观察小智有没有醒</h2>
               <p class="clue-desc">妈妈走进房间第一件事不是乱喊，而是看小智的真实反应。</p>
             </div>
-            <div class="clue-card" data-clue="2">
+            <div class="clue-card" data-clue="2" role="button" tabindex="0" aria-pressed="false">
               <div class="clue-tag">线索 3 · 立刻变招</div>
               <h2 class="clue-title">没醒？换轻拍叫起！</h2>
               <p class="clue-desc">发现光喊不管用，妈妈马上调整做法，直到小智坐起来！</p>
@@ -1113,7 +1134,7 @@
         <button type="button" class="btn-ghost" id="tabCampus">短片 2：校园三大翻车</button>
       </div>
       <div class="modal-video-wrap">
-        <video id="modalVideo" controls playsinline preload="metadata" poster="./assets/scene_lunch.jpg">
+        <video id="modalVideo" muted controls playsinline preload="metadata" poster="./assets/scene_lunch.jpg">
           <source src="./assets/intro_campus_oops.mp4" type="video/mp4">
         </video>
       </div>
@@ -1239,6 +1260,14 @@
   }
 
   cover1.addEventListener("click", toggleVid1);
+  cover1.addEventListener("keydown", function (ev) {
+    if (ev.key === "Enter" || ev.key === " ") {
+      ev.preventDefault();
+      toggleVid1();
+    }
+  });
+  vid1.muted = true;
+  syncVid1UI();
   btnPlay1.addEventListener("click", toggleVid1);
   btnReplay1.addEventListener("click", function () {
     vid1.currentTime = 0;
@@ -1282,10 +1311,20 @@
     }
   });
   for (var c = 0; c < clueCards.length; c++) {
-    clueCards[c].addEventListener("click", function () {
-      this.classList.toggle("lit");
-      playTone([587.33, 783.99], 0.06, "triangle");
-    });
+    (function (card) {
+      function toggleClue() {
+        var on = card.classList.toggle("lit");
+        card.setAttribute("aria-pressed", on ? "true" : "false");
+        playTone([587.33, 783.99], 0.06, "triangle");
+      }
+      card.addEventListener("click", toggleClue);
+      card.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          toggleClue();
+        }
+      });
+    })(clueCards[c]);
   }
 
   /* ========== 第 2 屏：全班 10 秒蒙眼挑战 ========== */
@@ -1414,7 +1453,10 @@
     timerRunning = false;
     if (timerRaf) cancelAnimationFrame(timerRaf);
     var sec = Math.min(9.9, (Date.now() - timerStartAt) / 1000);
-    if (silent) return;
+    if (silent) {
+      setTimerMode(timerMode);
+      return;
+    }
     var diff = Math.abs(sec - 3.0);
     var good = diff <= 0.25;
     clockDigits.textContent = sec.toFixed(1) + " s";
@@ -1579,8 +1621,19 @@
     /* 默认绝不自动播放，由老师或学生点击播放 */
   }
 
+  var modalReturnFocus = null;
+  function getModalFocusables() {
+    return Array.prototype.slice.call(
+      videoModal.querySelectorAll("button, video, [tabindex]:not([tabindex='-1'])")
+    ).filter(function (el) {
+      return !el.disabled && el.offsetParent !== null;
+    });
+  }
+
   function openModal(which) {
+    modalReturnFocus = document.activeElement || null;
     if (vid1 && !vid1.paused) { vid1.pause(); syncVid1UI(); }
+    modalVideo.muted = true;
     loadModalClip(which || "campus");
     videoModal.classList.add("open");
     btnCloseModal.focus();
@@ -1588,6 +1641,10 @@
   function closeModal() {
     modalVideo.pause();
     videoModal.classList.remove("open");
+    if (modalReturnFocus && typeof modalReturnFocus.focus === "function" && document.body.contains(modalReturnFocus)) {
+      try { modalReturnFocus.focus(); } catch (_e) {}
+    }
+    modalReturnFocus = null;
   }
 
   document.getElementById("btnPlayCampusModal").addEventListener("click", function () { openModal("campus"); });
@@ -1609,12 +1666,34 @@
 
   /* 键盘快捷键 */
   document.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape" && videoModal.classList.contains("open")) {
-      ev.preventDefault();
-      closeModal();
+    if (videoModal.classList.contains("open")) {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        closeModal();
+        return;
+      }
+      if (ev.key === "Tab") {
+        var list = getModalFocusables();
+        if (list.length) {
+          var first = list[0];
+          var last = list[list.length - 1];
+          var active = document.activeElement;
+          if (ev.shiftKey) {
+            if (active === first || list.indexOf(active) === -1) {
+              ev.preventDefault();
+              last.focus();
+            }
+          } else {
+            if (active === last || list.indexOf(active) === -1) {
+              ev.preventDefault();
+              first.focus();
+            }
+          }
+        }
+        return;
+      }
       return;
     }
-    if (videoModal.classList.contains("open")) return;
     if (ev.key === "ArrowRight") {
       ev.preventDefault();
       showSlide(current + 1);
