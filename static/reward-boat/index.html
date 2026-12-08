@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>纸船抢灯</title>
+  <title>纸船抢灯 · 十关反馈大师赛</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="game.css">
   <script src="game.js" defer></script>
@@ -12,22 +12,31 @@
 <body>
   <main class="game-shell">
     <header class="game-header">
-      <h1>纸船抢灯</h1>
+      <div class="title-wrap">
+        <h1>纸船抢灯</h1>
+        <div class="mode-seg" role="group" aria-label="反馈控制器灵敏度">
+          <span class="mode-label">反馈挡位</span>
+          <button id="mode-soft" type="button" data-mode="soft" aria-pressed="false" title="快捷键 1：平稳少晃动，但抗流较慢">柔和<kbd>1</kbd></button>
+          <button id="mode-balanced" type="button" data-mode="balanced" aria-pressed="true" title="快捷键 2：稳健均衡">均衡<kbd>2</kbd></button>
+          <button id="mode-agile" type="button" data-mode="agile" aria-pressed="false" title="快捷键 3：响应极快抗强流，摇摆感更强">灵敏<kbd>3</kbd></button>
+        </div>
+      </div>
       <dl class="stats" aria-label="本局进度">
-        <div><dt>关卡</dt><dd id="level">1 / 5</dd></div>
+        <div><dt>关卡</dt><dd id="level">1 / 10</dd></div>
         <div class="stats-lantern"><dt>亮灯</dt><dd id="score">0 / 7</dd></div>
         <div><dt>灯门</dt><dd id="round">1 / 7</dd></div>
-        <div><dt>剩余</dt><dd id="time">35 秒</dd></div>
+        <div><dt>剩余</dt><dd id="time">26 秒</dd></div>
       </dl>
     </header>
 
     <section id="stage" class="stage" aria-label="水道和纸船">
-      <canvas id="game" aria-label="纸船、灯门和水流"></canvas>
+      <canvas id="game" aria-label="纸船、灯门、水流与实时偏差仪"></canvas>
       <div id="screen" class="screen">
         <div class="start-card">
-          <p id="overlay-kicker" class="kicker">第 1 / 5 关 · 暮色初航</p>
+          <p id="overlay-kicker" class="kicker">第 1 / 10 关 · 暮色初航</p>
           <h2 id="overlay-title">选道门，点亮水上的灯</h2>
-          <p id="overlay-copy">宽门亮 1 盏，窄门亮 2 盏，暗红礁石门禁止通行。高关卡水流更急、节奏更快，提前预判再切换！</p>
+          <p id="overlay-copy">宽门亮 1 盏，窄门亮 2 盏，暗红礁石禁行。10 关陆续解锁稳舵技能、移位灯门、江面迷雾、漩涡与金色星灯，还能随时调「反馈挡位」！</p>
+          <div id="level-strip" class="level-strip" aria-label="十关进度与选关"></div>
           <section id="learning-quiz" class="learning-quiz" aria-labelledby="learning-prompt" hidden>
             <div class="learning-header">
               <span id="learning-question-number"></span>
@@ -51,7 +60,7 @@
       <button id="mute" class="mute-button" type="button" aria-label="关闭声音" aria-pressed="false">声音</button>
     </section>
 
-    <div class="controls" aria-label="选择纸船的目标">
+    <div class="controls" aria-label="选择纸船的目标与稳舵技能">
       <button id="left" class="route-button" type="button" aria-pressed="false" disabled>
         <span class="route-arrow" aria-hidden="true">←</span><span>选左门</span><kbd>← / A</kbd>
       </button>
@@ -61,8 +70,11 @@
       <button id="right" class="route-button" type="button" aria-pressed="false" disabled>
         <span class="route-arrow" aria-hidden="true">→</span><span>选右门</span><kbd>→ / D</kbd>
       </button>
+      <button id="boost" class="route-button boost-button" type="button" disabled hidden>
+        <span class="route-arrow" aria-hidden="true">⚡</span><span id="boost-label">稳舵蓄能 0/2</span><kbd>Space</kbd>
+      </button>
     </div>
-    <p id="status" class="status" role="status">选好下一道门，等纸船穿过去。</p>
+    <p id="status" class="status" role="status">选好下一道门，观察顶部偏差仪如何把纸船拉回航道。</p>
   </main>
   <noscript><p class="script-note">请启用 JavaScript 来驾驶纸船。</p></noscript>
 </body>

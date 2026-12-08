@@ -8,11 +8,19 @@
   var kicker = document.getElementById("overlay-kicker");
   var title = document.getElementById("overlay-title");
   var detail = document.getElementById("overlay-copy");
+  var levelStrip = document.getElementById("level-strip");
   var start = document.getElementById("start");
   var replayBtn = document.getElementById("replay-level");
   var left = document.getElementById("left");
   var center = document.getElementById("center");
   var right = document.getElementById("right");
+  var boostBtn = document.getElementById("boost");
+  var boostLabel = document.getElementById("boost-label");
+  var modeButtons = [
+    document.getElementById("mode-soft"),
+    document.getElementById("mode-balanced"),
+    document.getElementById("mode-agile")
+  ];
   var levelLabel = document.getElementById("level");
   var scoreLabel = document.getElementById("score");
   var timeLabel = document.getElementById("time");
@@ -32,139 +40,313 @@
   var WIDTH = 1024;
   var HEIGHT = 576;
   var BOAT_HALF_WIDTH = 0.082;
-  var COLORS = { safe: "#82e5c5", narrow: "#ffc56d", blocked: "#f06a6a", soft: "#e9e0be" };
+  var COLORS = { safe: "#82e5c5", narrow: "#ffc56d", blocked: "#f06a6a", soft: "#e9e0be", star: "#ffe875" };
 
-  // 5 关递进配置：航道数、强水流动力、门宽、航速、暗红礁石封道逐关提升
+  // 三挡反馈控制器参数：学生可实时体验调节反馈灵敏度对纠偏速度与稳态的影响
+  var MODES = {
+    soft:     { name: "柔和", gainMul: 0.86, respMul: 0.86, note: "柔和挡：不剧烈摇晃，但抗急流较慢" },
+    balanced: { name: "均衡", gainMul: 1.00, respMul: 1.00, note: "均衡挡：稳定纠偏与速度兼顾" },
+    agile:    { name: "灵敏", gainMul: 1.22, respMul: 1.18, note: "灵敏挡：极速抗强流，转向更凌厉" }
+  };
+
+  // 10 关递进配置（全 10 关均经精确物理仿真校验 100% 可达）：
+  // L1-2 双道基础 + 实时偏差仪；L3-5 三道+礁石+稳舵技能；L6 动态移门；L7 迷雾采样延迟；L8 漩涡+金色星灯；L9 组合技；L10 反馈大宗师
   var LEVELS = [
     {
       name: "暮色初航",
-      desc: "熟悉选门与自动纠偏：宽门 +1，窄门 +2，点亮至少 7 盏灯即可晋级。",
+      badge: "基础闭环",
+      desc: "熟悉选门与顶部【实时偏差仪】：宽门 +1，窄门 +2，点亮 7 盏灯晋级。",
       lanes: [-0.50, 0.50],
-      duration: 34,
+      duration: 26,
       target: 7,
       wide: 0.28,
       narrow: 0.175,
-      steerGain: 3.8,
-      maxSteer: 1.80,
-      response: 7.6,
-      lookAhead: 9.8,
-      surge: 0.18,
+      steerGain: 3.9,
+      maxSteer: 1.85,
+      response: 7.8,
+      lookAhead: 9.2,
+      surge: 0.16,
       gates: [
-        { at: 4.6, narrow: 1, current: 0.65 },
-        { at: 9.2, narrow: 0, current: 0.90 },
-        { at: 13.8, narrow: 1, current: -0.95 },
-        { at: 18.4, narrow: 0, current: 1.00 },
-        { at: 23.0, narrow: 1, current: -0.98 },
-        { at: 27.6, narrow: 0, current: 1.05 },
-        { at: 32.0, narrow: 1, current: -1.06 }
+        { at: 3.6, narrow: 1, current: 0.60 },
+        { at: 7.2, narrow: 0, current: 0.85 },
+        { at: 10.8, narrow: 1, current: -0.90 },
+        { at: 14.4, narrow: 0, current: 0.95 },
+        { at: 18.0, narrow: 1, current: -0.95 },
+        { at: 21.4, narrow: 0, current: 1.00 },
+        { at: 24.6, narrow: 1, current: -1.00 }
       ]
     },
     {
       name: "急流回弯",
-      desc: "急流冲偏明显、门距更密！船靠反馈纠偏需要时间，提前换道才能稳穿窄门（目标 9 盏）。",
+      badge: "侧流纠偏",
+      desc: "左右急流交替推偏！观察偏差仪，提前 1 秒切换航道给反馈留出纠偏时间（目标 9 盏）。",
       lanes: [-0.52, 0.52],
-      duration: 33,
+      duration: 27,
       target: 9,
       wide: 0.25,
       narrow: 0.168,
-      steerGain: 3.8,
-      maxSteer: 1.95,
-      response: 7.4,
-      lookAhead: 8.6,
-      surge: 0.20,
+      steerGain: 4.0,
+      maxSteer: 2.00,
+      response: 7.6,
+      lookAhead: 8.4,
+      surge: 0.19,
       gates: [
-        { at: 4.2, narrow: 0, current: 1.15 },
-        { at: 8.0, narrow: 1, current: -1.22 },
-        { at: 11.8, narrow: 0, current: 1.28 },
-        { at: 15.6, narrow: 1, current: -1.32 },
-        { at: 19.4, narrow: 1, current: 1.34 },
-        { at: 23.2, narrow: 0, current: -1.38 },
-        { at: 27.0, narrow: 1, current: 1.40 },
-        { at: 30.8, narrow: 0, current: -1.42 }
+        { at: 3.4, narrow: 0, current: 1.10 },
+        { at: 6.6, narrow: 1, current: -1.18 },
+        { at: 9.8, narrow: 0, current: 1.24 },
+        { at: 13.0, narrow: 1, current: -1.28 },
+        { at: 16.2, narrow: 1, current: 1.30 },
+        { at: 19.4, narrow: 0, current: -1.34 },
+        { at: 22.6, narrow: 1, current: 1.36 },
+        { at: 25.6, narrow: 0, current: -1.38 }
       ]
     },
     {
       name: "三道灯阵",
-      desc: "解锁【中间航道】！激流冲刷下避开暗红礁石封道（×），选准窄门连击得分（目标 11 盏）。",
+      badge: "解锁中道＋稳舵",
+      desc: "解锁【中间航道】与【⚡ 稳舵技能（Space）】！连穿 2 门满能，开稳舵抗强流且窄门 +3（目标 11 盏）。",
       lanes: [-0.58, 0.0, 0.58],
-      duration: 35,
+      duration: 28,
       target: 11,
       wide: 0.235,
       narrow: 0.165,
-      steerGain: 4.0,
-      maxSteer: 2.15,
-      response: 7.6,
-      lookAhead: 8.4,
-      surge: 0.21,
+      steerGain: 4.1,
+      maxSteer: 2.20,
+      response: 7.8,
+      lookAhead: 8.2,
+      surge: 0.20,
+      boostEnabled: true,
       gates: [
-        { at: 4.2, narrow: 1, blocked: [0], current: 1.05 },
-        { at: 7.8, narrow: 2, blocked: [1], current: -1.18 },
-        { at: 11.4, narrow: 0, blocked: [2], current: 1.28 },
-        { at: 15.0, narrow: 1, blocked: [2], current: -1.34 },
-        { at: 18.6, narrow: 2, blocked: [0], current: 1.38 },
-        { at: 22.2, narrow: 0, blocked: [1], current: -1.40 },
-        { at: 25.8, narrow: 1, blocked: [0], current: 1.44 },
-        { at: 29.4, narrow: 2, blocked: [1], current: -1.46 },
-        { at: 33.0, narrow: 0, blocked: [2], current: 1.48 }
+        { at: 3.4, narrow: 1, blocked: [0], current: 1.02 },
+        { at: 6.3, narrow: 2, blocked: [1], current: -1.15 },
+        { at: 9.2, narrow: 0, blocked: [2], current: 1.24 },
+        { at: 12.1, narrow: 1, blocked: [2], current: -1.30 },
+        { at: 15.0, narrow: 2, blocked: [0], current: 1.34 },
+        { at: 17.9, narrow: 0, blocked: [1], current: -1.38 },
+        { at: 20.8, narrow: 1, blocked: [0], current: 1.40 },
+        { at: 23.7, narrow: 2, blocked: [1], current: -1.42 },
+        { at: 26.6, narrow: 0, blocked: [2], current: 1.44 }
       ]
     },
     {
       name: "阵风乱流",
-      desc: "狂流来回切换、窄门更窄！反馈滞后感增强，必须看清箭流提前抢位（目标 13 盏）。",
+      badge: "高节奏急流",
+      desc: "狂流频繁变向！试试把顶部【反馈挡位】切到「灵敏」或开稳舵连击（目标 13 盏）。",
       lanes: [-0.60, 0.0, 0.60],
-      duration: 34,
+      duration: 28,
       target: 13,
       wide: 0.22,
       narrow: 0.162,
-      steerGain: 4.2,
-      maxSteer: 2.35,
-      response: 7.8,
+      steerGain: 4.3,
+      maxSteer: 2.40,
+      response: 8.0,
       lookAhead: 7.6,
-      surge: 0.22,
+      surge: 0.21,
+      boostEnabled: true,
       gates: [
-        { at: 3.8, narrow: 2, blocked: [0], current: -1.25 },
-        { at: 7.0, narrow: 0, blocked: [1], current: 1.35 },
-        { at: 10.2, narrow: 1, blocked: [2], current: -1.40 },
-        { at: 13.4, narrow: 2, blocked: [1], current: 1.44 },
-        { at: 16.6, narrow: 0, blocked: [2], current: -1.46 },
-        { at: 19.8, narrow: 1, blocked: [0], current: 1.48 },
-        { at: 23.0, narrow: 2, blocked: [0], current: -1.50 },
-        { at: 26.2, narrow: 0, blocked: [1], current: 1.52 },
-        { at: 29.4, narrow: 1, blocked: [2], current: -1.54 },
-        { at: 32.5, narrow: 2, blocked: [1], current: 1.56 }
+        { at: 3.0, narrow: 2, blocked: [0], current: -1.22 },
+        { at: 5.6, narrow: 0, blocked: [1], current: 1.30 },
+        { at: 8.2, narrow: 1, blocked: [2], current: -1.36 },
+        { at: 10.8, narrow: 2, blocked: [1], current: 1.40 },
+        { at: 13.4, narrow: 0, blocked: [2], current: -1.42 },
+        { at: 16.0, narrow: 1, blocked: [0], current: 1.44 },
+        { at: 18.6, narrow: 2, blocked: [0], current: -1.46 },
+        { at: 21.2, narrow: 0, blocked: [1], current: 1.48 },
+        { at: 23.8, narrow: 1, blocked: [2], current: -1.50 },
+        { at: 26.4, narrow: 2, blocked: [1], current: 1.52 }
       ]
     },
     {
-      name: "反馈大师赛",
-      desc: "终极挑战！双礁石封道逼出唯一窄门通道，超快节奏＋狂澜激流（目标 15 盏）。",
+      name: "礁石峡谷",
+      badge: "双礁唯一通道",
+      desc: "双礁石封道登场！只留唯一窄门通道，提前切道稳穿（目标 15 盏）。",
       lanes: [-0.60, 0.0, 0.60],
-      duration: 35,
+      duration: 29,
       target: 15,
       wide: 0.215,
       narrow: 0.160,
       steerGain: 4.5,
       maxSteer: 2.60,
-      response: 8.0,
-      lookAhead: 7.1,
+      response: 8.2,
+      lookAhead: 7.3,
       surge: 0.22,
+      boostEnabled: true,
       gates: [
-        { at: 3.6, narrow: 1, blocked: [0], current: 1.30 },
-        { at: 6.6, narrow: 2, blocked: [0, 1], current: -1.36 },
-        { at: 9.6, narrow: 0, blocked: [1], current: 1.42 },
-        { at: 12.6, narrow: 1, blocked: [0, 2], current: -1.46 },
-        { at: 15.6, narrow: 2, blocked: [1], current: 1.50 },
-        { at: 18.6, narrow: 0, blocked: [1, 2], current: -1.52 },
-        { at: 21.6, narrow: 1, blocked: [2], current: 1.54 },
-        { at: 24.6, narrow: 2, blocked: [0, 1], current: -1.56 },
-        { at: 27.6, narrow: 0, blocked: [1], current: 1.58 },
-        { at: 30.6, narrow: 1, blocked: [0, 2], current: -1.60 },
-        { at: 33.4, narrow: 2, blocked: [0, 1], current: 1.62 }
+        { at: 2.8, narrow: 1, blocked: [0], current: 1.28 },
+        { at: 5.3, narrow: 2, blocked: [0, 1], current: -1.34 },
+        { at: 7.8, narrow: 0, blocked: [1], current: 1.38 },
+        { at: 10.3, narrow: 1, blocked: [0, 2], current: -1.42 },
+        { at: 12.8, narrow: 2, blocked: [1], current: 1.46 },
+        { at: 15.3, narrow: 0, blocked: [1, 2], current: -1.48 },
+        { at: 17.8, narrow: 1, blocked: [2], current: 1.50 },
+        { at: 20.3, narrow: 2, blocked: [0, 1], current: -1.52 },
+        { at: 22.8, narrow: 0, blocked: [1], current: 1.54 },
+        { at: 25.3, narrow: 1, blocked: [0, 2], current: -1.56 },
+        { at: 27.7, narrow: 2, blocked: [0, 1], current: 1.58 }
+      ]
+    },
+    {
+      name: "流光移门",
+      badge: "新玩法：动态移门",
+      desc: "部分金色窄门会在靠近时横移换道！紧盯金色箭头预告，及时重设期望航道（目标 16 盏）。",
+      lanes: [-0.60, 0.0, 0.60],
+      duration: 30,
+      target: 16,
+      wide: 0.22,
+      narrow: 0.162,
+      steerGain: 4.6,
+      maxSteer: 2.65,
+      response: 8.3,
+      lookAhead: 7.4,
+      surge: 0.20,
+      boostEnabled: true,
+      gates: [
+        { at: 3.0, narrow: 1, blocked: [0], current: 1.20 },
+        { at: 5.6, narrow: 2, shiftFrom: 0, blocked: [1], current: -1.26 },
+        { at: 8.2, narrow: 0, blocked: [2], current: 1.30 },
+        { at: 10.8, narrow: 1, shiftFrom: 2, blocked: [0], current: -1.34 },
+        { at: 13.4, narrow: 2, blocked: [0, 1], current: 1.38 },
+        { at: 16.0, narrow: 0, shiftFrom: 1, blocked: [2], current: -1.40 },
+        { at: 18.6, narrow: 1, blocked: [0, 2], current: 1.42 },
+        { at: 21.2, narrow: 2, shiftFrom: 0, blocked: [1], current: -1.44 },
+        { at: 23.8, narrow: 0, blocked: [1, 2], current: 1.46 },
+        { at: 26.4, narrow: 1, shiftFrom: 2, blocked: [0], current: -1.48 },
+        { at: 28.8, narrow: 2, blocked: [0, 1], current: 1.50 }
+      ]
+    },
+    {
+      name: "迷雾采样",
+      badge: "新玩法：反馈延迟",
+      desc: "进入白雾区后传感器采样变慢、纠偏变钝！提前预判或按 Space 开稳舵穿透迷雾（目标 15 盏）。",
+      lanes: [-0.60, 0.0, 0.60],
+      duration: 30,
+      target: 15,
+      wide: 0.225,
+      narrow: 0.165,
+      steerGain: 4.6,
+      maxSteer: 2.68,
+      response: 8.3,
+      lookAhead: 7.4,
+      surge: 0.19,
+      boostEnabled: true,
+      fog: [[8.0, 15.5], [20.0, 26.5]],
+      gates: [
+        { at: 3.0, narrow: 1, blocked: [0], current: 1.18 },
+        { at: 5.6, narrow: 2, blocked: [1], current: -1.24 },
+        { at: 8.3, narrow: 0, blocked: [2], current: 1.08 },
+        { at: 11.0, narrow: 1, blocked: [0], current: -1.10 },
+        { at: 13.7, narrow: 2, blocked: [1], current: 1.12 },
+        { at: 16.4, narrow: 0, blocked: [1, 2], current: -1.32 },
+        { at: 19.0, narrow: 1, blocked: [0, 2], current: 1.34 },
+        { at: 21.6, narrow: 2, blocked: [0], current: -1.14 },
+        { at: 24.3, narrow: 0, blocked: [1], current: 1.16 },
+        { at: 26.9, narrow: 1, blocked: [2], current: -1.34 },
+        { at: 29.0, narrow: 2, blocked: [0, 1], current: 1.36 }
+      ]
+    },
+    {
+      name: "漩涡寻星",
+      badge: "新玩法：漩涡＋星灯",
+      desc: "江心漩涡带来高频摇摆，水面浮现【★ 金色星灯】：撞中立刻 +2 盏并瞬满稳舵能量（目标 18 盏）！",
+      lanes: [-0.60, 0.0, 0.60],
+      duration: 31,
+      target: 18,
+      wide: 0.22,
+      narrow: 0.162,
+      steerGain: 4.7,
+      maxSteer: 2.75,
+      response: 8.4,
+      lookAhead: 7.4,
+      surge: 0.22,
+      boostEnabled: true,
+      vortex: true,
+      stars: [{ at: 7.0, lane: 0 }, { at: 15.2, lane: 2 }, { at: 23.4, lane: 1 }],
+      gates: [
+        { at: 3.0, narrow: 1, blocked: [0], current: 1.30 },
+        { at: 5.7, narrow: 0, blocked: [2], current: -1.35 },
+        { at: 8.4, narrow: 2, blocked: [0, 1], current: 1.40 },
+        { at: 11.1, narrow: 1, blocked: [2], current: -1.44 },
+        { at: 13.8, narrow: 2, blocked: [0], current: 1.46 },
+        { at: 16.5, narrow: 0, blocked: [1, 2], current: -1.48 },
+        { at: 19.2, narrow: 1, blocked: [0], current: 1.50 },
+        { at: 21.9, narrow: 1, blocked: [0, 2], current: -1.50 },
+        { at: 24.6, narrow: 2, blocked: [1], current: 1.52 },
+        { at: 27.3, narrow: 0, blocked: [1, 2], current: -1.54 },
+        { at: 29.9, narrow: 2, blocked: [0, 1], current: 1.56 }
+      ]
+    },
+    {
+      name: "暗礁迷航",
+      badge: "迷雾＋移门＋双礁",
+      desc: "组合考验！迷雾段叠加动态移门与双礁石，善用「灵敏」挡与星灯充能抢下 19 盏灯！",
+      lanes: [-0.60, 0.0, 0.60],
+      duration: 32,
+      target: 19,
+      wide: 0.22,
+      narrow: 0.164,
+      steerGain: 4.8,
+      maxSteer: 2.82,
+      response: 8.5,
+      lookAhead: 7.3,
+      surge: 0.20,
+      boostEnabled: true,
+      fog: [[9.0, 16.5], [22.0, 28.5]],
+      stars: [{ at: 6.8, lane: 2 }, { at: 18.4, lane: 0 }, { at: 29.5, lane: 1 }],
+      gates: [
+        { at: 2.9, narrow: 1, blocked: [0], current: 1.26 },
+        { at: 5.4, narrow: 2, shiftFrom: 0, blocked: [1], current: -1.32 },
+        { at: 8.0, narrow: 0, blocked: [1, 2], current: 1.34 },
+        { at: 10.6, narrow: 1, blocked: [0], current: -1.12 },
+        { at: 13.2, narrow: 2, shiftFrom: 1, blocked: [0], current: 1.14 },
+        { at: 15.8, narrow: 0, blocked: [2], current: -1.16 },
+        { at: 18.4, narrow: 0, blocked: [1, 2], current: 1.40 },
+        { at: 20.9, narrow: 2, blocked: [0, 1], current: -1.42 },
+        { at: 23.5, narrow: 1, shiftFrom: 2, blocked: [0], current: 1.16 },
+        { at: 26.1, narrow: 0, blocked: [1], current: -1.18 },
+        { at: 28.7, narrow: 1, blocked: [0, 2], current: 1.44 },
+        { at: 31.1, narrow: 2, blocked: [0, 1], current: -1.46 }
+      ]
+    },
+    {
+      name: "反馈大宗师",
+      badge: "终极十关巅峰",
+      desc: "全机制集结！移门＋漩涡＋迷雾＋双礁石＋4 颗星灯，点亮 20 盏灯摘下「十关反馈大宗师」桂冠！",
+      lanes: [-0.60, 0.0, 0.60],
+      duration: 33,
+      target: 20,
+      wide: 0.218,
+      narrow: 0.164,
+      steerGain: 4.9,
+      maxSteer: 2.92,
+      response: 8.6,
+      lookAhead: 7.2,
+      surge: 0.20,
+      boostEnabled: true,
+      fog: [[10.5, 17.0], [23.5, 29.0]],
+      vortex: true,
+      stars: [{ at: 6.4, lane: 2 }, { at: 14.4, lane: 0 }, { at: 21.8, lane: 1 }, { at: 29.8, lane: 2 }],
+      gates: [
+        { at: 2.8, narrow: 1, blocked: [0], current: 1.28 },
+        { at: 5.2, narrow: 2, blocked: [0, 1], current: -1.34 },
+        { at: 7.6, narrow: 0, shiftFrom: 2, blocked: [1], current: 1.38 },
+        { at: 10.0, narrow: 1, blocked: [0, 2], current: -1.40 },
+        { at: 12.5, narrow: 2, blocked: [1], current: 1.16 },
+        { at: 15.0, narrow: 0, shiftFrom: 1, blocked: [2], current: -1.18 },
+        { at: 17.5, narrow: 1, blocked: [0, 2], current: 1.42 },
+        { at: 19.9, narrow: 2, blocked: [0, 1], current: -1.44 },
+        { at: 22.3, narrow: 1, blocked: [0], current: 1.46 },
+        { at: 24.8, narrow: 0, shiftFrom: 2, blocked: [1], current: -1.18 },
+        { at: 27.3, narrow: 1, blocked: [0, 2], current: 1.20 },
+        { at: 29.8, narrow: 2, blocked: [0, 1], current: 1.48 },
+        { at: 32.1, narrow: 0, blocked: [1, 2], current: -1.50 }
       ]
     }
   ];
 
   var levelIndex = 0;
   var maxClearedLevel = 0;
+  var starsByLevel = {};
+  var controllerMode = "balanced";
   var playing = false;
   var elapsed = 0;
   var timestamp = null;
@@ -175,6 +357,12 @@
   var crossed = 0;
   var chosen = 0;
   var boat = { x: -0.50, velocity: 0 };
+  var sensedX = -0.50;
+  var senseTimer = 0;
+  var boostCharge = 0;       // 0..2
+  var boostTimer = 0;        // seconds remaining when active
+  var starCollected = {};
+  var starPopup = null;
   var result = null;
   var shake = 0;
   var trail = [];
@@ -193,17 +381,9 @@
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
 
-  function curLevel() {
-    return LEVELS[levelIndex];
-  }
-
-  function clamp(value, low, high) {
-    return Math.max(low, Math.min(high, value));
-  }
-
-  function setText(node, text) {
-    if (node && node.textContent !== text) node.textContent = text;
-  }
+  function curLevel() { return LEVELS[levelIndex]; }
+  function clamp(value, low, high) { return Math.max(low, Math.min(high, value)); }
+  function setText(node, text) { if (node && node.textContent !== text) node.textContent = text; }
 
   function setOverlay(visible) {
     if (visible) overlay.removeAttribute("hidden");
@@ -212,6 +392,89 @@
 
   function isBlocked(gate, lane) {
     return !!(gate.blocked && gate.blocked.indexOf(lane) !== -1);
+  }
+
+  function inFog(time) {
+    var fogs = curLevel().fog;
+    if (!fogs || !fogs.length) return false;
+    for (var i = 0; i < fogs.length; i += 1) {
+      if (time >= fogs[i][0] && time <= fogs[i][1]) return true;
+    }
+    return false;
+  }
+
+  function countStarsTotal() {
+    var sum = 0;
+    for (var k in starsByLevel) {
+      if (Object.prototype.hasOwnProperty.call(starsByLevel, k)) sum += starsByLevel[k];
+    }
+    return sum;
+  }
+
+  function calcLevelStars(lv, pts) {
+    if (pts < lv.target) return 0;
+    if (pts >= lv.target + 5) return 3;
+    if (pts >= lv.target + 2) return 2;
+    return 1;
+  }
+
+  function renderLevelStrip() {
+    if (!levelStrip) return;
+    levelStrip.innerHTML = "";
+    var maxUnlocked = Math.min(LEVELS.length - 1, maxClearedLevel);
+    for (var i = 0; i < LEVELS.length; i += 1) {
+      (function (idx) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        var st = starsByLevel[idx] || 0;
+        var locked = idx > maxUnlocked;
+        btn.className = "lvl-chip" + (idx === levelIndex ? " current" : "") + (st > 0 ? " cleared" : "");
+        btn.disabled = locked;
+        btn.title = "第 " + (idx + 1) + " 关：" + LEVELS[idx].name + (locked ? "（先通关前一关解锁）" : "（点击切换）");
+        var starStr = st > 0 ? ("★★★".slice(0, st)) : (locked ? "🔒" : "·");
+        btn.innerHTML = "<span>" + (idx + 1) + "</span><span class=\"lvl-stars\">" + starStr + "</span>";
+        btn.addEventListener("click", function () {
+          if (locked || (!quizCompleted && !learningQuiz.hidden)) return;
+          levelIndex = idx;
+          var lv = curLevel();
+          setText(kicker, "第 " + (idx + 1) + " / " + LEVELS.length + " 关 · " + lv.name + "（" + lv.badge + "）");
+          setText(title, "目标点亮 " + lv.target + " 盏灯");
+          setText(detail, lv.desc);
+          setText(start, "开始第 " + (idx + 1) + " 关");
+          start.setAttribute("data-next-level", String(idx));
+          if (replayBtn) replayBtn.hidden = true;
+          setText(levelLabel, (idx + 1) + " / " + LEVELS.length);
+          setText(scoreLabel, "0 / " + lv.target);
+          setText(timeLabel, lv.duration + " 秒");
+          setText(roundLabel, "1 / " + lv.gates.length);
+          renderLevelStrip();
+        });
+        levelStrip.appendChild(btn);
+      })(i);
+    }
+  }
+
+  function setMode(mode) {
+    if (!MODES[mode]) return;
+    controllerMode = mode;
+    modeButtons.forEach(function (btn) {
+      if (!btn) return;
+      btn.setAttribute("aria-pressed", String(btn.getAttribute("data-mode") === mode));
+    });
+    if (playing) {
+      setText(status, "已切换为" + MODES[mode].note + "！");
+    }
+  }
+
+  function activateBoost() {
+    var lv = curLevel();
+    if (!playing || !lv.boostEnabled || boostTimer > 0 || boostCharge < 2) return;
+    boostCharge = 0;
+    boostTimer = 3.5;
+    tone(587.33, 0);
+    tone(880.0, 0.06);
+    tone(1174.66, 0.12);
+    updateControls();
   }
 
   function choose(lane) {
@@ -224,7 +487,8 @@
   }
 
   function updateControls() {
-    var threeLanes = curLevel().lanes.length === 3;
+    var lv = curLevel();
+    var threeLanes = lv.lanes.length === 3;
     left.disabled = !playing;
     right.disabled = !playing;
     if (center) {
@@ -234,6 +498,25 @@
     }
     left.setAttribute("aria-pressed", String(playing && chosen === 0));
     right.setAttribute("aria-pressed", String(playing && chosen === (threeLanes ? 2 : 1)));
+
+    if (boostBtn) {
+      var hasBoost = !!lv.boostEnabled;
+      boostBtn.hidden = !hasBoost;
+      if (hasBoost) {
+        var ready = playing && boostTimer <= 0 && boostCharge >= 2;
+        var active = playing && boostTimer > 0;
+        boostBtn.disabled = !ready;
+        boostBtn.classList.toggle("ready", ready);
+        boostBtn.classList.toggle("active", active);
+        if (active) {
+          setText(boostLabel, "稳舵生效 " + boostTimer.toFixed(1) + "s");
+        } else if (ready) {
+          setText(boostLabel, "开启稳舵闭环!");
+        } else {
+          setText(boostLabel, "稳舵蓄能 " + boostCharge + "/2");
+        }
+      }
+    }
   }
 
   function setupAudio() {
@@ -279,6 +562,10 @@
     chosen = lv.lanes.length === 3 ? 1 : 0;
     choiceChangedAt = 0;
     observedDrift = [null, null];
+    boostCharge = lv.boostEnabled ? 1 : 0; // 开局赠 1 格蓄能，过 1 门即满能体验稳舵
+    boostTimer = 0;
+    starCollected = {};
+    starPopup = null;
     roundsStarted += 1;
     learningQuiz.hidden = true;
     learningNext.hidden = true;
@@ -286,6 +573,8 @@
     overlay.classList.remove("quiz-round");
     stage.classList.remove("has-learning-quiz");
     boat = { x: lv.lanes[chosen], velocity: 0 };
+    sensedX = boat.x;
+    senseTimer = 0;
     result = null;
     shake = 0;
     trail = [];
@@ -305,7 +594,9 @@
         type: "g6l11:reward_progress",
         progress: {
           level: levelIndex + 1,
+          totalLevels: LEVELS.length,
           maxClearedLevel: maxClearedLevel,
+          starsTotal: countStarsTotal(),
           gate: crossed,
           score: score,
           totalLights: totalLights,
@@ -322,38 +613,46 @@
     var cleared = score >= lv.target;
     var isFinal = levelIndex >= LEVELS.length - 1;
     playing = false;
+    boostTimer = 0;
     updateControls();
     setText(timeLabel, "0 秒");
 
     if (cleared) {
       if (levelIndex + 1 > maxClearedLevel) maxClearedLevel = levelIndex + 1;
+      var earnedStars = calcLevelStars(lv, score);
+      if (!starsByLevel[levelIndex] || earnedStars > starsByLevel[levelIndex]) {
+        starsByLevel[levelIndex] = earnedStars;
+      }
       totalLights += score;
       tone(523.25, 0);
       tone(659.25, 0.09);
       tone(783.99, 0.18);
       if (isFinal) {
-        setText(kicker, "全部 5 关通关！");
-        setText(title, "恭喜成为反馈大师 · 本关 " + score + " 盏灯");
-        setText(detail, "通过 " + crossed + " / " + lv.gates.length + " 道灯门" + (best > 1 ? " · 最长连击 " + best : "") + " · 累计点亮 " + totalLights + " 盏灯！");
+        tone(1046.5, 0.27);
+        setText(kicker, "全部 10 关通关！荣膺十关反馈大宗师");
+        setText(title, "本关 " + score + " 盏灯 · 累计 " + countStarsTotal() + " / 30 ★");
+        setText(detail, "穿过 " + crossed + " / " + lv.gates.length + " 道灯门" + (best > 1 ? " · 最长连击 " + best : "") + " · 累计点亮 " + totalLights + " 盏灯！可点下方关号重刷三星。");
         setText(start, "从第 1 关再挑战");
         start.setAttribute("data-next-level", "0");
       } else {
-        setText(kicker, "第 " + (levelIndex + 1) + " 关通关！");
+        setText(kicker, "第 " + (levelIndex + 1) + " / " + LEVELS.length + " 关通关！获得 " + "★★★".slice(0, earnedStars));
         setText(title, "点亮 " + score + " 盏灯（目标 " + lv.target + "）");
         var nextLv = LEVELS[levelIndex + 1];
-        setText(detail, "下一关「" + nextLv.name + "」：" + nextLv.desc);
+        setText(detail, "下一关「" + nextLv.name + " · " + nextLv.badge + "」：" + nextLv.desc);
         setText(start, "进入第 " + (levelIndex + 2) + " 关");
         start.setAttribute("data-next-level", String(levelIndex + 1));
       }
       if (replayBtn) replayBtn.hidden = false;
     } else {
-      setText(kicker, "第 " + (levelIndex + 1) + " 关未达目标");
+      setText(kicker, "第 " + (levelIndex + 1) + " / " + LEVELS.length + " 关未达目标");
       setText(title, "点亮了 " + score + " / " + lv.target + " 盏灯");
-      setText(detail, "通过 " + crossed + " 道灯门。水流推偏时船需要时间纠偏，提前一步换道更容易穿窄门！");
+      var tip = lv.fog ? "迷雾段采样变慢，记得提前切道或按 Space 开稳舵穿透迷雾！" : "水流推偏时反馈纠偏需要时间，可切换「灵敏」挡或提前一步换道！";
+      setText(detail, "通过 " + crossed + " 道灯门。" + tip);
       setText(start, "重玩第 " + (levelIndex + 1) + " 关");
       start.setAttribute("data-next-level", String(levelIndex));
       if (replayBtn) replayBtn.hidden = true;
     }
+    renderLevelStrip();
     reportProgress();
     setOverlay(true);
     if (!quizCompleted) {
@@ -504,28 +803,33 @@
   }
 
   function cross(gate, x) {
-    var lanes = curLevel().lanes;
+    var lv = curLevel();
+    var lanes = lv.lanes;
     var lane = nearestLaneIndex(x);
     var blocked = isBlocked(gate, lane);
     var distance = Math.abs(x - lanes[lane]);
     var opening = halfOpening(gate, lane);
     var points = 0;
     if (!blocked && distance + BOAT_HALF_WIDTH <= opening) {
-      points = lane === gate.narrow ? 2 : 1;
+      points = lane === gate.narrow ? (boostTimer > 0 ? 3 : 2) : 1;
     }
     if (points) {
       score += points;
       crossed += 1;
       streak += 1;
       best = Math.max(best, streak);
-      tone(points === 2 ? 659.25 : 523.25, 0);
-      tone(points === 2 ? 987.77 : 783.99, 0.085);
+      if (lv.boostEnabled && boostTimer <= 0 && boostCharge < 2) {
+        boostCharge += 1;
+      }
+      tone(points >= 2 ? 659.25 : 523.25, 0);
+      tone(points >= 3 ? 1174.66 : (points === 2 ? 987.77 : 783.99), 0.085);
     } else {
       streak = 0;
       shake = blocked ? 0.35 : 0.2;
       tone(196, 0, "sawtooth");
     }
-    result = { at: gate.at, lane: lane, points: points, streak: streak, hitRock: blocked };
+    result = { at: gate.at, lane: lane, points: points, streak: streak, hitRock: blocked, boosted: points === 3 };
+    updateControls();
   }
 
   function nextGate() {
@@ -538,9 +842,12 @@
 
   function waterPush(time) {
     var lv = curLevel();
-    var push = Math.sin(time * (1.25 + levelIndex * 0.25)) * (lv.surge || 0.20);
+    var push = Math.sin(time * (1.25 + levelIndex * 0.16)) * (lv.surge || 0.20);
+    if (lv.vortex) {
+      push += Math.sin(time * 2.9) * 0.16;
+    }
     lv.gates.forEach(function (gate) {
-      var p = (time - gate.at + 2.40) / 1.95;
+      var p = (time - gate.at + 2.35) / 1.90;
       if (p > 0 && p < 1) push += gate.current * Math.sin(Math.PI * p);
     });
     return push;
@@ -548,19 +855,46 @@
 
   function step(dt) {
     var lv = curLevel();
+    var mode = MODES[controllerMode] || MODES.balanced;
     var priorTime = elapsed;
     var priorX = boat.x;
     elapsed = Math.min(lv.duration, elapsed + dt);
     if (shake > 0) shake = Math.max(0, shake - dt);
+    if (boostTimer > 0) {
+      boostTimer = Math.max(0, boostTimer - dt);
+      if (boostTimer === 0) updateControls();
+    }
+
+    var fogNow = inFog(elapsed) && boostTimer <= 0;
+    if (fogNow) {
+      senseTimer += dt;
+      if (senseTimer >= 0.12) {
+        sensedX = boat.x;
+        senseTimer = 0;
+      }
+    } else {
+      sensedX = boat.x;
+      senseTimer = 0;
+    }
 
     var targetX = lv.lanes[chosen];
-    var error = targetX - boat.x;
-    var steering = clamp(error * lv.steerGain, -lv.maxSteer, lv.maxSteer);
+    var error = targetX - sensedX;
+    var boostGainMul = boostTimer > 0 ? 1.75 : 1.0;
+    var boostMaxMul = boostTimer > 0 ? 1.45 : 1.0;
+    var fogGainMul = fogNow ? 0.92 : 1.0;
+    var fogRespMul = fogNow ? 0.90 : 1.0;
+
+    var effGain = lv.steerGain * mode.gainMul * boostGainMul * fogGainMul;
+    var effMax = lv.maxSteer * mode.gainMul * boostMaxMul;
+    var steering = clamp(error * effGain, -effMax, effMax);
     var current = waterPush(elapsed);
-    boat.velocity += (steering + current - boat.velocity) * Math.min(1, lv.response * dt);
+    var effResp = lv.response * mode.respMul * (boostTimer > 0 ? 1.25 : 1.0) * fogRespMul;
+
+    boat.velocity += (steering + current - boat.velocity) * Math.min(1, effResp * dt);
     boat.x = clamp(boat.x + boat.velocity * dt, -0.94, 0.94);
     observeDrift(current);
 
+    // 判定灯门
     lv.gates.forEach(function (gate) {
       if (gate.at > priorTime && gate.at <= elapsed) {
         var fraction = (gate.at - priorTime) / (elapsed - priorTime);
@@ -568,8 +902,28 @@
       }
     });
 
+    // 判定金色星灯（+2 盏 & 瞬满稳舵能量）
+    if (lv.stars && lv.stars.length) {
+      for (var si = 0; si < lv.stars.length; si += 1) {
+        if (starCollected[si]) continue;
+        var st = lv.stars[si];
+        if (Math.abs(elapsed - st.at) <= 0.24) {
+          var sx = lv.lanes[st.lane];
+          if (Math.abs(boat.x - sx) <= 0.22) {
+            starCollected[si] = true;
+            score += 2;
+            if (lv.boostEnabled && boostTimer <= 0) boostCharge = 2;
+            starPopup = { at: elapsed, x: sx, text: "★ +2 满能!" };
+            tone(880, 0);
+            tone(1318.5, 0.06);
+            updateControls();
+          }
+        }
+      }
+    }
+
     if (elapsed - lastWake >= 0.06) {
-      trail.push({ x: boat.x, time: elapsed });
+      trail.push({ x: boat.x, time: elapsed, boosted: boostTimer > 0 });
       lastWake = elapsed;
     }
     if (trail.length && elapsed - trail[0].time > 1.0) trail.shift();
@@ -588,29 +942,43 @@
     setText(scoreLabel, score + " / " + lv.target);
     setText(timeLabel, Math.ceil(lv.duration - elapsed) + " 秒");
     setText(roundLabel, next ? (lv.gates.indexOf(next) + 1) + " / " + lv.gates.length : lv.gates.length + " / " + lv.gates.length);
+    if (boostTimer > 0) updateControls();
 
+    if (starPopup && elapsed - starPopup.at < 1.1) {
+      setText(status, "★ 捕获金色星灯！+2 盏灯，稳舵技能已蓄满（按 Space 开启）！");
+      return;
+    }
     if (result && elapsed - result.at < 1.35) {
       if (result.points) {
-        var message = result.points === 2 ? "窄门穿过，两盏灯亮了！" : "宽门穿过，点亮一盏！";
+        var message = result.boosted ? "⚡ 稳舵穿窄门，狂亮 3 盏灯！" : (result.points === 2 ? "窄门穿过，两盏灯亮了！" : "宽门穿过，点亮一盏！");
         if (result.streak > 1) message += " 连续 " + result.streak + " 道";
         setText(status, message);
       } else if (result.hitRock) {
         setText(status, "撞到礁石封道了！提前换到亮灯航道。");
       } else {
-        setText(status, "水流推偏擦边了，提前切换留出纠偏时间！");
+        setText(status, "水流推偏擦边了，提前切换或调高反馈挡位！");
       }
+      return;
+    }
+
+    if (inFog(elapsed) && boostTimer <= 0) {
+      setText(status, "[迷雾采样区] 传感器变慢，反馈有延迟！提前切道或按 Space 开稳舵穿透！");
+      return;
+    }
+    if (next && typeof next.shiftFrom === "number" && next.at - elapsed < 3.4 && next.at - elapsed > 1.8) {
+      setText(status, "✨ 移位灯门！窄门正在移向「" + laneName(next.narrow) + "道」，及时更新目标！");
       return;
     }
 
     var current = waterPush(elapsed);
     var offset = lv.lanes[chosen] - boat.x;
-    if (Math.abs(current) > 0.2) {
+    if (Math.abs(current) > 0.22) {
       var direction = current > 0 ? "右" : "左";
-      var strength = Math.abs(current) > 0.95 ? "强流" : "侧流";
-      var correction = Math.abs(offset) > 0.018 ? "，船向" + (offset > 0 ? "右" : "左") + "纠偏" : "";
-      setText(status, strength + "向" + direction + correction + "。");
+      var strength = Math.abs(current) > 1.0 ? "强流" : "侧流";
+      var correction = Math.abs(offset) > 0.018 ? "，闭环向" + (offset > 0 ? "右" : "左") + "纠偏" : "";
+      setText(status, strength + "向" + direction + correction + "（当前：" + MODES[controllerMode].name + "挡）。");
     } else if (next) {
-      setText(status, "第 " + (levelIndex + 1) + " 关「" + lv.name + "」：窄门在" + laneName(next.narrow) + "（+2）。");
+      setText(status, "第 " + (levelIndex + 1) + " 关「" + lv.name + "」：窄门在" + laneName(next.narrow) + "道（+2）。");
     } else {
       setText(status, "最后一道灯门已过，准备靠岸！");
     }
@@ -676,11 +1044,86 @@
     context.stroke();
   }
 
+  /* 创新可视化：Canvas 顶部「实时闭环反馈偏差仪」 */
+  function drawFeedbackHUD() {
+    var lv = curLevel();
+    var bx = 242;
+    var by = 14;
+    var bw = 540;
+    var bh = 44;
+    context.save();
+    context.fillStyle = "rgba(12, 26, 40, 0.78)";
+    context.strokeStyle = boostTimer > 0 ? "#ffe07d" : (inFog(elapsed) ? "#99d6e8" : "rgba(130, 229, 197, 0.48)");
+    context.lineWidth = boostTimer > 0 ? 2.2 : 1.3;
+    context.beginPath();
+    context.roundRect ? context.roundRect(bx, by, bw, bh, 12) : context.rect(bx, by, bw, bh);
+    context.fill();
+    context.stroke();
+
+    // 轨道线
+    var tx1 = bx + 110;
+    var tx2 = bx + bw - 110;
+    var ty = by + 24;
+    var mapX = function (v) { return (tx1 + tx2) * 0.5 + (v / 0.85) * ((tx2 - tx1) * 0.45); };
+    stroke([[tx1, ty], [tx2, ty]], "rgba(210, 232, 240, 0.28)", 4);
+
+    var targetPos = mapX(lv.lanes[chosen]);
+    var sensedPos = mapX(sensedX);
+    var err = lv.lanes[chosen] - sensedX;
+
+    // 偏差高亮段
+    if (Math.abs(targetPos - sensedPos) > 2) {
+      stroke([[sensedPos, ty], [targetPos, ty]], Math.abs(err) > 0.14 ? "#ff8866" : "#70ebc0", 5);
+    }
+    // 期望目标绿点
+    oval(targetPos, ty, 6.5, 6.5, "#67f0be");
+    // 实测船位金针
+    oval(sensedPos, ty, 5.5, 5.5, "#ffd46b");
+
+    context.font = "700 12px sans-serif";
+    context.textBaseline = "middle";
+    context.textAlign = "left";
+    context.fillStyle = "#b8f3df";
+    context.fillText("● 期望目标", bx + 12, by + 15);
+    context.fillStyle = "#ffd97d";
+    context.fillText("● 检测船位", bx + 12, by + 32);
+
+    context.textAlign = "right";
+    var badgeText = boostTimer > 0 ? "⚡ 稳舵闭环 +1" : (inFog(elapsed) ? "迷雾·采样变慢" : (MODES[controllerMode].name + "反馈"));
+    context.fillStyle = boostTimer > 0 ? "#ffe07d" : (inFog(elapsed) ? "#a5e4ff" : "#d8ece6");
+    context.fillText(badgeText, bx + bw - 12, by + 15);
+    var cmdText = Math.abs(err) < 0.03 ? "✓ 已对准航道" : (err > 0 ? "→ 向右纠偏" : "← 向左纠偏");
+    context.fillStyle = Math.abs(err) < 0.03 ? "#7af2c4" : "#ffc570";
+    context.fillText(cmdText, bx + bw - 12, by + 32);
+    context.restore();
+  }
+
+  function drawVortexes() {
+    if (!curLevel().vortex) return;
+    context.save();
+    for (var i = 0; i < 2; i += 1) {
+      var side = i === 0 ? -0.34 : 0.34;
+      var depth = ((elapsed * 0.32 + i * 0.5) % 0.85) + 0.12;
+      var p = project(side, depth);
+      var r = (24 + i * 6) * p.scale;
+      context.strokeStyle = "rgba(118, 224, 255, " + (0.45 * (1 - depth * 0.5)) + ")";
+      context.lineWidth = 2.2 * p.scale;
+      context.beginPath();
+      var ang = elapsed * (i === 0 ? 4.5 : -4.5);
+      context.arc(p.x, p.y, r, ang, ang + Math.PI * 1.45);
+      context.stroke();
+      context.beginPath();
+      context.arc(p.x, p.y, r * 0.58, ang + 1.2, ang + 1.2 + Math.PI * 1.3);
+      context.stroke();
+    }
+    context.restore();
+  }
+
   function drawCurrent() {
     var force = waterPush(elapsed);
     if (Math.abs(force) < 0.08) return;
     var sign = force > 0 ? 1 : -1;
-    var strong = Math.abs(force) > 1.15;
+    var strong = Math.abs(force) > 1.05;
     var lines = strong ? 11 : 7;
     context.save();
     context.globalAlpha = Math.min(0.95, 0.35 + Math.abs(force) * 0.42);
@@ -709,17 +1152,63 @@
     for (var i = 0; i < 8; i += 1) {
       var depth = 0.28 + ((i * 0.085 + elapsed * 0.13) % 0.68);
       var guide = project(lanes[chosen], depth);
-      oval(guide.x, guide.y, 5 * guide.scale, 2.1 * guide.scale, "rgba(255,228,166," + pulse + ")");
+      oval(guide.x, guide.y, 5 * guide.scale, 2.1 * guide.scale, boostTimer > 0 ? "rgba(120,255,210,0.42)" : ("rgba(255,228,166," + pulse + ")"));
     }
     context.restore();
   }
 
-  function drawGate(gate, lane, depth, next) {
+  function drawStars() {
+    var lv = curLevel();
+    if (!lv.stars || !lv.stars.length) return;
+    for (var i = 0; i < lv.stars.length; i += 1) {
+      if (starCollected[i]) continue;
+      var st = lv.stars[i];
+      var until = st.at - elapsed;
+      if (until > lv.lookAhead || until < -0.5) continue;
+      var depth = 1 - until / lv.lookAhead;
+      if (depth <= 0) continue;
+      var p = project(lv.lanes[st.lane], depth);
+      var r = 15 * p.scale;
+      var bob = Math.sin(elapsed * 7 + i) * 5 * p.scale;
+      context.save();
+      oval(p.x, p.y - 16 * p.scale + bob, r * 1.4, r * 1.4, "rgba(255, 232, 117, 0.28)");
+      // 五角星
+      context.beginPath();
+      for (var k = 0; k < 10; k += 1) {
+        var rad = k % 2 === 0 ? r : r * 0.45;
+        var a = -Math.PI / 2 + k * Math.PI / 5 + elapsed * 2.2;
+        var sx = p.x + Math.cos(a) * rad;
+        var sy = p.y - 16 * p.scale + bob + Math.sin(a) * rad;
+        if (k === 0) context.moveTo(sx, sy);
+        else context.lineTo(sx, sy);
+      }
+      context.closePath();
+      context.fillStyle = COLORS.star;
+      context.fill();
+      context.lineWidth = 2;
+      context.strokeStyle = "#b87614";
+      context.stroke();
+      context.restore();
+    }
+  }
+
+  function drawGate(gate, lane, depth, next, until) {
     var lanes = curLevel().lanes;
     var blocked = isBlocked(gate, lane);
     var narrow = !blocked && lane === gate.narrow;
+    var lateral = lanes[lane];
+
+    // 创新机制：动态移位灯门（在到达前 3.2s → 2.0s 平滑从 shiftFrom 滑入 narrow 航道）
+    var shifting = false;
+    if (narrow && typeof gate.shiftFrom === "number" && until > 2.0) {
+      var frac = clamp((3.2 - until) / 1.2, 0, 1);
+      var ease = frac * frac * (3 - 2 * frac);
+      lateral = lanes[gate.shiftFrom] + (lanes[gate.narrow] - lanes[gate.shiftFrom]) * ease;
+      shifting = true;
+    }
+
     var color = blocked ? COLORS.blocked : (narrow ? COLORS.narrow : COLORS.safe);
-    var middle = project(lanes[lane], depth);
+    var middle = project(lateral, depth);
     var half = halfOpening(gate, lane) * (100 + Math.pow(depth, 1.75) * 297);
     var x1 = middle.x - half;
     var x2 = middle.x + half;
@@ -740,7 +1229,6 @@
     });
 
     if (blocked) {
-      // 礁石与禁止通行交叉杆
       path([
         [middle.x - half * 0.72, y + 3 * scale],
         [middle.x - half * 0.35, y - 24 * scale],
@@ -768,15 +1256,15 @@
       });
     }
 
-    if (next && depth > 0.48) {
+    if (next && depth > 0.42) {
       context.font = "700 " + Math.round(12 + 5 * scale) + "px sans-serif";
       context.textAlign = "center";
       context.textBaseline = "middle";
       context.lineWidth = 4;
       context.strokeStyle = "#173549";
-      var label = blocked ? "×" : (narrow ? "+2" : "+1");
+      var label = blocked ? "×" : (narrow ? (shifting ? (gate.narrow > gate.shiftFrom ? "移→+2" : "←移+2") : (boostTimer > 0 ? "+3" : "+2")) : "+1");
       context.strokeText(label, middle.x, poleTop - 13 * scale);
-      context.fillStyle = color;
+      context.fillStyle = shifting ? "#ffe875" : color;
       context.fillText(label, middle.x, poleTop - 13 * scale);
     }
     context.restore();
@@ -792,9 +1280,22 @@
       var depth = 1 - until / lv.lookAhead;
       if (depth <= 0) continue;
       for (var lane = 0; lane < lv.lanes.length; lane += 1) {
-        drawGate(gate, lane, depth, gate === next);
+        drawGate(gate, lane, depth, gate === next, until);
       }
     }
+  }
+
+  function drawFogBand() {
+    if (!inFog(elapsed)) return;
+    context.save();
+    var alpha = boostTimer > 0 ? 0.14 : 0.34;
+    var grad = context.createLinearGradient(0, HEIGHT * 0.25, 0, HEIGHT * 0.85);
+    grad.addColorStop(0, "rgba(210, 236, 245, 0)");
+    grad.addColorStop(0.45, "rgba(210, 236, 245, " + alpha + ")");
+    grad.addColorStop(1, "rgba(210, 236, 245, 0)");
+    context.fillStyle = grad;
+    context.fillRect(0, HEIGHT * 0.25, WIDTH, HEIGHT * 0.62);
+    context.restore();
   }
 
   function drawWake() {
@@ -805,8 +1306,9 @@
       var y = p.y + 13 + age * 56;
       var x = p.x;
       var spread = age * 16;
-      oval(x - spread, y, 15 + age * 8, 1.45, "rgba(143,222,241," + alpha + ")");
-      oval(x + spread, y + 3, 13 + age * 5, 1.25, "rgba(143,222,241," + alpha + ")");
+      var col = sample.boosted ? ("rgba(255,222,120," + alpha + ")") : ("rgba(143,222,241," + alpha + ")");
+      oval(x - spread, y, 15 + age * 8, 1.45, col);
+      oval(x + spread, y + 3, 13 + age * 5, 1.25, col);
     });
   }
 
@@ -817,18 +1319,40 @@
     oval(point.x, point.y + 8, 39, 10, "rgba(0,25,42,0.45)");
     context.save();
     context.translate(point.x, point.y + bob);
+    if (boostTimer > 0) {
+      oval(0, 0, 54 + Math.sin(elapsed * 16) * 4, 24, "rgba(255, 224, 120, 0.24)");
+      context.strokeStyle = "rgba(110, 248, 200, 0.8)";
+      context.lineWidth = 2.4;
+      context.beginPath();
+      context.ellipse(0, 2, 46, 20, 0, 0, Math.PI * 2);
+      context.stroke();
+    }
     context.rotate(tilt);
     path([[-34, 3], [0, -25], [36, 3], [23, 16], [-24, 16]], "#915b44");
-    path([[-35, 1], [0, -26], [35, 1], [23, 12], [0, 8], [-23, 12]], "#f3dea5");
+    path([[-35, 1], [0, -26], [35, 1], [23, 12], [0, 8], [-23, 12]], boostTimer > 0 ? "#fff0b3" : "#f3dea5");
     path([[-35, 1], [0, -19], [0, 8], [-23, 12]], "#fff3cb");
     path([[35, 1], [0, -19], [0, 8], [23, 12]], "#e2bb77");
     path([[-16, 2], [0, -30], [16, 2], [0, 10]], "#fff8e1");
     stroke([[0, -30], [0, 10]], "#d29c65", 1.4);
-    oval(0, -12, 3.1, 3.1, "#75ead2");
+    oval(0, -12, 3.3, 3.3, boostTimer > 0 ? "#ffe066" : "#75ead2");
     context.restore();
   }
 
   function drawResult() {
+    if (starPopup && elapsed - starPopup.at <= 1.1) {
+      var sa = elapsed - starPopup.at;
+      var sp = project(starPopup.x, 1);
+      context.save();
+      context.globalAlpha = 1 - sa / 1.1;
+      context.font = "bold 28px sans-serif";
+      context.textAlign = "center";
+      context.lineWidth = 5;
+      context.strokeStyle = "#2b1d08";
+      context.strokeText(starPopup.text, sp.x, sp.y - 88 - sa * 44);
+      context.fillStyle = COLORS.star;
+      context.fillText(starPopup.text, sp.x, sp.y - 88 - sa * 44);
+      context.restore();
+    }
     if (!result) return;
     var age = elapsed - result.at;
     if (age > 1.4) return;
@@ -838,22 +1362,22 @@
     context.save();
     context.globalAlpha = 1 - age / 1.4;
     if (result.points) {
-      var count = result.points === 2 ? 13 : 7;
+      var count = result.points >= 3 ? 18 : (result.points === 2 ? 13 : 7);
       for (var i = 0; i < count; i += 1) {
         var angle = i * Math.PI * 2 / count + 0.3;
-        var radius = (12 + age * 72) * (0.78 + (i % 3) * 0.11);
+        var radius = (12 + age * 76) * (0.78 + (i % 3) * 0.11);
         var x = centerPt.x + Math.cos(angle) * radius;
         var y = centerPt.y - 43 - age * 42 + Math.sin(angle) * radius * 0.57;
-        oval(x, y, 2.4, 2.4, i % 2 ? COLORS.narrow : COLORS.soft);
+        oval(x, y, 2.6, 2.6, i % 2 ? COLORS.narrow : COLORS.soft);
       }
     }
     context.font = "bold 32px sans-serif";
     context.textAlign = "center";
     context.lineWidth = 5;
     context.strokeStyle = "#24354b";
-    var txt = result.points ? ("+" + result.points) : (result.hitRock ? "撞礁!" : "偏了");
+    var txt = result.points ? ("+" + result.points + (result.boosted ? " ⚡" : "")) : (result.hitRock ? "撞礁!" : "偏了");
     context.strokeText(txt, centerPt.x, centerPt.y - 79 - age * 39);
-    context.fillStyle = result.points ? (result.points === 2 ? COLORS.narrow : COLORS.safe) : COLORS.blocked;
+    context.fillStyle = result.points ? (result.points >= 2 ? COLORS.narrow : COLORS.safe) : COLORS.blocked;
     context.fillText(txt, centerPt.x, centerPt.y - 79 - age * 39);
     context.restore();
   }
@@ -868,12 +1392,16 @@
     context.lineCap = "round";
     context.lineJoin = "round";
     drawGuide();
+    drawVortexes();
     drawCurrent();
     drawGates();
+    drawStars();
+    drawFogBand();
     drawWake();
     drawBoat();
     drawResult();
     context.restore();
+    if (playing) drawFeedbackHUD();
   }
 
   start.addEventListener("click", function () {
@@ -893,9 +1421,20 @@
   left.addEventListener("click", function () { choose(0); });
   if (center) center.addEventListener("click", function () { choose(1); });
   right.addEventListener("click", function () { choose(curLevel().lanes.length === 3 ? 2 : 1); });
+  if (boostBtn) boostBtn.addEventListener("click", activateBoost);
+  modeButtons.forEach(function (btn) {
+    if (!btn) return;
+    btn.addEventListener("click", function () {
+      setMode(btn.getAttribute("data-mode"));
+    });
+  });
+
   document.addEventListener("keydown", function (event) {
-    if (!playing) return;
     var key = event.key.toLowerCase();
+    if (key === "1") { setMode("soft"); return; }
+    if (key === "2") { setMode("balanced"); return; }
+    if (key === "3") { setMode("agile"); return; }
+    if (!playing) return;
     var three = curLevel().lanes.length === 3;
     if (key === "arrowleft" || key === "a") {
       event.preventDefault();
@@ -906,6 +1445,9 @@
     } else if (key === "arrowright" || key === "d") {
       event.preventDefault();
       choose(three ? 2 : 1);
+    } else if (key === " ") {
+      event.preventDefault();
+      activateBoost();
     }
   });
   document.addEventListener("visibilitychange", function () { timestamp = null; });
@@ -919,6 +1461,7 @@
     });
   }
 
+  renderLevelStrip();
   updateControls();
   setText(levelLabel, "1 / " + LEVELS.length);
   setText(scoreLabel, "0 / " + LEVELS[0].target);

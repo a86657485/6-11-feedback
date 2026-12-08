@@ -249,6 +249,17 @@ class HttpTests(unittest.TestCase):
         _, after = self._req("GET", "/api/state", token=token)
         self.assertEqual(after["baseCorrect"], 16)
         self.assertTrue(after["knowledgePassed"])
+        code_rw, rw_state = self._req(
+            "POST",
+            "/api/reward/event",
+            {"progress": {"level": 10, "totalLevels": 10, "maxClearedLevel": 10, "starsTotal": 27, "gate": 13, "score": 24, "totalLights": 180, "quizScore": 3, "quizCompleted": True, "completed": True}},
+            token=token,
+        )
+        self.assertEqual(code_rw, 200)
+        self.assertEqual(rw_state["rewardProgress"]["maxClearedLevel"], 10)
+        self.assertEqual(rw_state["rewardProgress"]["totalLevels"], 10)
+        self.assertTrue(rw_state["rewardProgress"]["completed"])
+        self.assertTrue(rw_state["rewardProgress"]["quizCompleted"])
         _, redeem = self._req("POST", "/api/redeem", {"itemId": "x"}, token=token)
         self.assertFalse(redeem["ok"])
         import urllib.request

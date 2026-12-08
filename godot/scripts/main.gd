@@ -1032,8 +1032,11 @@ func _open_boat_preview() -> void:
 		return
 	if OS.has_feature("web"):
 		var classroom := JavaScriptBridge.get_interface("G6L11Classroom")
-		if classroom != null and classroom.openBoatPreview():
-			return
+		if classroom != null:
+			if not GameState.token.is_empty():
+				classroom.setToken(GameState.token)
+			if classroom.openBoatPreview():
+				return
 	_toast("小游戏暂时没打开，请稍后再试。")
 
 

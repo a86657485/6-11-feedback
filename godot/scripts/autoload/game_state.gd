@@ -55,6 +55,10 @@ func apply_server(payload: Dictionary) -> void:
 		guest = bool(student.get("guest", guest))
 	if payload.has("token"):
 		token = str(payload["token"])
+	if OS.has_feature("web") and not token.is_empty():
+		var js_cls := JavaScriptBridge.get_interface("G6L11Classroom")
+		if js_cls != null:
+			js_cls.setToken(token)
 	var state: Dictionary = payload
 	if payload.has("state") and typeof(payload["state"]) == TYPE_DICTIONARY:
 		state = payload["state"]

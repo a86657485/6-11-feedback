@@ -430,12 +430,15 @@ class Store:
             if not summary["rewardEligible"]:
                 raise ValueError("reward locked")
             prev = state.get("rewardProgress") or {}
+            total_levels = max(1, int(progress.get("totalLevels") or prev.get("totalLevels") or 10))
             prev_max = int(prev.get("maxClearedLevel") or 0)
             cur_max = max(prev_max, int(progress.get("maxClearedLevel") or 0))
-            completed = bool(prev.get("completed")) or bool(progress.get("completed")) or (cur_max >= 5)
+            completed = bool(prev.get("completed")) or bool(progress.get("completed")) or (cur_max >= total_levels)
             state["rewardProgress"] = {
                 "level": int(progress.get("level") or prev.get("level") or 1),
+                "totalLevels": total_levels,
                 "maxClearedLevel": cur_max,
+                "starsTotal": max(int(prev.get("starsTotal") or 0), int(progress.get("starsTotal") or 0)),
                 "gate": int(progress.get("gate") or 0),
                 "score": int(progress.get("score") or 0),
                 "totalLights": max(int(prev.get("totalLights") or 0), int(progress.get("totalLights") or 0)),
